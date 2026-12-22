@@ -6,7 +6,7 @@ The design is in sidereal's repository: [sidereal-lxd-plugin.md](https://github.
 
 ## Status
 
-Not released. The plugin connects to LXD, on its Unix socket or over HTTPS with a pinned server certificate, and reads objects: `lxd.connect`, `lxd.info` and `lxd.query` (step 1 of the plan). The operations that change LXD come with the next steps.
+Not released. The plugin connects to LXD, on its Unix socket or over HTTPS with a pinned server certificate (`lxd.connect`), reads objects (`lxd.info`, `lxd.query`), and keeps projects, networks, storage pools, storage volumes and profiles as a play says (steps 1 and 2 of the plan). Instances, snapshots, `exec` and files come with the next steps.
 
 ## Install
 
@@ -43,9 +43,27 @@ def main(ctx):
     return api["api_version"]
 ```
 
+Projects, networks, storage pools, storage volumes and profiles each have an idempotent operation, with `state = "present"` (the default) or `"absent"`:
+
+```python
+    lx = lxd.connect(project = "lab", owner = "user.sidereal-lab")
+    lxd.storage_pool(lx, name = "lab", driver = "dir")
+    lxd.storage_volume(lx, pool = "lab", name = "cache", size = "10GiB")
+    lxd.profile(lx, name = "small",
+                config = {"limits.cpu": "2", "limits.memory": "2GiB"},
+                devices = {"root": {"type": "disk", "path": "/", "pool": "lab"}})
+    lxd.project(lx, name = "scratch", features = {"images": False}, state = "absent")
+```
+
+- `config` and `devices` are compared key by key. The play's keys are set, and the others stay as they are, unless `exact = True`.
+- What only the creation sets (a network's `type`, a pool's `driver` and `source`, a volume's `content_type`, a project's `features`) is never changed in place. A different value fails with `precondition`.
+- With `owner`, every object the plugin creates gets that config key set to `yes`. An object without it is read, but never changed or deleted.
+- Every change carries the ETag of what was read. If someone else changed the object in the meantime, the operation fails with `concurrent_modification`.
+- Check mode shows the difference as a diff.
+
 `lxd.info` reads a project, network, storage pool, storage volume (with `pool`), profile or instance; `lxd.query` reads any path of the API with GET, in the endpoint's project unless the path names one. An object that is not there gives `exists = False`, not an error. `sidereal operation show lxd.info` lists the arguments; the specification shows the operations still to come, with complete plays.
 
-`make lab` runs the operations against the LXD of this machine, in a project of their own that it removes afterwards: on the Unix socket, and over HTTPS when LXD listens on it (`lxc config set core.https_address 127.0.0.1:8443`), with a client certificate trusted for that project only and removed at the end.
+`make lab` runs the operations against the LXD of this machine, in a project of their own, `sidereal-plugin-test`, with a storage pool of that name and a bridge `sptest0` without addresses, all removed afterwards: on the Unix socket, and over HTTPS when LXD listens on it (`lxc config set core.https_address 127.0.0.1:8443`), with a client certificate trusted for that project only and removed at the end.
 
 ## Build
 
