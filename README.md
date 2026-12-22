@@ -1,6 +1,8 @@
+<p align="center"><img src="assets/logo/sidereal.svg" width="96" height="96" alt="sidereal: a sidereal dial with a yellow course ending on a white star"></p>
+
 # sidereal-lxd-plugin
 
-The LXD plugin of [sidereal](https://github.com/dihedron/sidereal): plays that manage projects, networks, storage pools and volumes, profiles, instances and snapshots, and run commands and copy files inside instances, through LXD's API, on the local Unix socket or on a remote server over HTTPS.
+The LXD plugin of [sidereal](https://github.com/dihedron/sidereal): courses that manage projects, networks, storage pools and volumes, profiles, instances and snapshots, and run commands and copy files inside instances, through LXD's API, on the local Unix socket or on a remote server over HTTPS.
 
 The design is in sidereal's repository: [sidereal-lxd-plugin.md](https://github.com/dihedron/sidereal/blob/main/.specs/sidereal-lxd-plugin.md).
 
@@ -11,7 +13,7 @@ Version 0.0.1, the first release: a test release, for trying the plugin out and 
 New in 0.0.1:
 
 - **Endpoints**: `lxd.connect` on the Unix socket, or over HTTPS with a client certificate and a pinned server certificate; a project and an `owner` key for each.
-- **Objects**: projects, networks, storage pools and volumes, profiles and instances kept as a play says, with diffs, `exact`, ETags, and `owner` guarding what the play did not make; `lxd.object` for the rest of the API.
+- **Objects**: projects, networks, storage pools and volumes, profiles and instances kept as a course says, with diffs, `exact`, ETags, and `owner` guarding what the course did not make; `lxd.object` for the rest of the API.
 - **Instances**: containers and virtual machines, running, stopped or absent, `wait_agent`, and their `ipv4` and `addresses`.
 - **Inside instances**, through LXD and not SSH: `lxd.exec`, `lxd.file_put` and `lxd.file_get`, snapshots and `lxd.restore`; secrets never appear in results or events.
 - **Reading**: `lxd.info` and `lxd.query`.
@@ -92,7 +94,7 @@ Instances, containers or virtual machines, are `running` (the default), `stopped
 - `devices` are the instance's own, not those of its profiles.
 - A running instance returns `ipv4`, its first global IPv4 address, and `addresses`, its global addresses by interface as the instance names them (a virtual machine says `enp5s0`, not `eth0`). Both are empty until the instance has an address: a fixed `ipv4.address` on its `nic` device avoids the wait.
 
-- `config` and `devices` are compared key by key. The play's keys are set, and the others stay as they are, unless `exact = True`.
+- `config` and `devices` are compared key by key. The course's keys are set, and the others stay as they are, unless `exact = True`.
 - What only the creation sets (a network's `type`, a pool's `driver` and `source`, a volume's `content_type`, a project's `features`) is never changed in place. A different value fails with `precondition`.
 - With `owner`, every object the plugin creates gets that config key set to `yes`. An object without it is read, but never changed or deleted.
 - Every change carries the ETag of what was read. If someone else changed the object in the meantime, the operation fails with `concurrent_modification`.
@@ -121,7 +123,7 @@ Inside instances, through LXD rather than SSH (for a virtual machine, `lxd-agent
                body = json.encode({"egress": [{"action": "allow", "state": "enabled"}]}))
 ```
 
-`lxd.info` reads a project, network, storage pool, storage volume (with `pool`), profile or instance; `lxd.query` reads any path of the API with GET, in the endpoint's project unless the path names one. An object that is not there gives `exists = False`, not an error. `sidereal operation show lxd.info` lists the arguments; the specification has complete plays.
+`lxd.info` reads a project, network, storage pool, storage volume (with `pool`), profile or instance; `lxd.query` reads any path of the API with GET, in the endpoint's project unless the path names one. An object that is not there gives `exists = False`, not an error. `sidereal operation show lxd.info` lists the arguments; the specification has complete courses.
 
 `make lab` runs the operations against the LXD of this machine, in a project of their own, `sidereal-plugin-test`, with a storage pool of that name, a bridge `sptest0` without addresses, an Alpine container (downloaded) and an Alpine virtual machine (when the machine has the image), all removed afterwards: on the Unix socket, and over HTTPS when LXD listens on it (`lxc config set core.https_address 127.0.0.1:8443`), with a client certificate trusted for that project only and removed at the end.
 
