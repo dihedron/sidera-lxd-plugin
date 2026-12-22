@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dihedron/sidereal/pkg/sdk"
 	"github.com/dihedron/sidereal/pkg/sdk/sdktest"
 )
 
@@ -29,6 +30,25 @@ func TestInstanceIdempotent(t *testing.T) {
 	f.asked(t, "PUT /1.0/instances/c1/state?project=lab")
 	if f.look("/1.0/instances/c1") != nil {
 		t.Error("instance c1 is still there")
+	}
+}
+
+// A change of state that something else made first is no failure; one that
+// did not happen is.
+func TestInstanceBeaten(t *testing.T) {
+	f := newFake()
+	lx := fmt.Sprintf("lxd.connect(socket = %q, project = \"lab\", owner = \"user.owner\")", f.unix(t))
+	sdktest.Idempotent(t, Plugin(), sdktest.Shell{}, fmt.Sprintf(`lxd.instance(%s, name = "c1", image = "images:alpine/3.20", state = "stopped")`, lx))
+	f.beaten = true
+	for _, state := range []string{"running", "stopped", "absent"} {
+		sdktest.Idempotent(t, Plugin(), sdktest.Shell{}, fmt.Sprintf(`lxd.instance(%s, name = "c1", state = %q)`, lx, state))
+	}
+	s := newSession(t, f, "user.owner")
+	f.mu.Lock()
+	f.beaten, f.refused = false, true
+	f.mu.Unlock()
+	if _, err := s.instance(sdk.Ctx{Context: t.Context()}, instanceIn{Name: "c1", Image: "images:alpine/3.20", State: "running"}, true); err == nil || !strings.Contains(err.Error(), "start instance c1") {
+		t.Errorf("a refused start: %v", err)
 	}
 }
 
