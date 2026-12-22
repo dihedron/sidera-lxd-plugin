@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dihedron/sidereal/pkg/sdk"
 	"github.com/dihedron/sidereal/pkg/sdk/sdktest"
@@ -183,5 +184,54 @@ func TestLabObjects(t *testing.T) {
 	defer func() { _ = disconnect(context.Background(), s) }()
 	if _, err := s.reconcile(t.Context(), profileIn{Name: "theirs", State: "absent"}.want(), true); err == nil || !strings.Contains(err.Error(), "lacks user.sidereal-plugin-test=yes") {
 		t.Errorf("deleting a profile the play does not own: %v", err)
+	}
+}
+
+// TestLabInstance runs a container and a virtual machine through every state,
+// twice each: created running, stopped, started again until they answer, and
+// deleted while running. The virtual machine is made from the Alpine image
+// the machine has, if it has one.
+func TestLabInstance(t *testing.T) {
+	labSetup(t)
+	const pool = "sidereal-plugin-test"
+	vm := ""
+	for _, line := range strings.Split(lxc(t, "image", "list", "--project", "default", "-f", "csv", "-c", "ftd"), "\n") {
+		if f := strings.Split(line, ","); len(f) == 3 && f[1] == "VIRTUAL-MACHINE" && strings.HasPrefix(f[2], "Alpine") {
+			vm = f[0]
+		}
+	}
+	t.Cleanup(func() {
+		for _, args := range [][]string{
+			{"delete", "-f", "c1", "--project", labProject},
+			{"delete", "-f", "vm1", "--project", labProject},
+			{"profile", "delete", "sptest", "--project", labProject},
+			{"storage", "delete", pool},
+		} {
+			_ = exec.Command("lxc", args...).Run()
+		}
+	})
+	lx := `lxd.connect(project = "` + labProject + `", owner = "user.sidereal-plugin-test")`
+	calls := []string{
+		`lxd.storage_pool(%[1]s, name = "` + pool + `", driver = "dir")`,
+		`lxd.profile(%[1]s, name = "sptest", devices = {"root": {"type": "disk", "path": "/", "pool": "` + pool + `", "size": "4GiB"}})`,
+		`lxd.instance(%[1]s, name = "c1", image = "images:alpine/3.23", profiles = ["sptest"], config = {"limits.cpu": "1"})`,
+		`lxd.instance(%[1]s, name = "c1", state = "stopped")`,
+		`lxd.instance(%[1]s, name = "c1", config = {"limits.cpu": "2"}, wait_agent = True)`,
+		`lxd.instance(%[1]s, name = "c1", state = "absent")`,
+	}
+	if vm != "" {
+		calls = append(calls,
+			`lxd.instance(%[1]s, name = "vm1", type = "virtual-machine", image = "`+vm+`", profiles = ["sptest"], config = {"security.secureboot": "false", "limits.cpu": "1", "limits.memory": "1GiB"}, wait_agent = True)`,
+			`lxd.instance(%[1]s, name = "vm1", type = "virtual-machine", state = "stopped")`,
+			`lxd.instance(%[1]s, name = "vm1", type = "virtual-machine", wait_agent = True)`,
+			`lxd.instance(%[1]s, name = "vm1", type = "virtual-machine", state = "absent")`,
+		)
+	} else {
+		t.Log("no Alpine image for virtual machines here: the container only")
+	}
+	for _, call := range calls {
+		start := time.Now()
+		sdktest.Idempotent(t, Plugin(), sdktest.Shell{}, fmt.Sprintf(call, lx))
+		t.Logf("%s: %s", strings.SplitN(call, ",", 3)[1], time.Since(start).Round(time.Second))
 	}
 }

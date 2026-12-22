@@ -94,6 +94,10 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ok(api.Operation{ID: "op", Status: "Success", StatusCode: api.Success})
 		return
 	}
+	if instance, cut := strings.CutSuffix(path, "/state"); cut && strings.HasPrefix(path, "/1.0/instances/") {
+		f.state(instance, r, ok, fail)
+		return
+	}
 	o, etag, exists := f.object(path)
 	if r.Method != http.MethodGet && f.race && exists {
 		o["description"] = "changed by someone else"
@@ -122,8 +126,15 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(http.StatusConflict, "Already exists")
 			return
 		}
+		if path == "/1.0/instances" {
+			body["status_code"] = api.Stopped
+			if src, _ := body["source"].(map[string]any); src["fingerprint"] != nil {
+				config, _ := body["config"].(map[string]any)
+				config["volatile.base_image"] = src["fingerprint"].(string) + "0000"
+			}
+		}
 		f.objects[at] = body
-		if strings.Contains(path, "/volumes/") {
+		if strings.Contains(path, "/volumes/") || path == "/1.0/instances" {
 			reply(http.StatusAccepted, "", api.ResponseRaw{Type: api.AsyncResponse, Status: "Operation created", StatusCode: int(api.OperationCreated),
 				Operation: "/1.0/operations/op", Metadata: api.Operation{ID: "op", Status: "Running", StatusCode: api.Running}})
 			return
@@ -142,9 +153,44 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(http.StatusNotFound, "Not Found")
 			return
 		}
+		if code, _ := o["status_code"].(float64); api.StatusCode(code) == api.Running {
+			fail(http.StatusBadRequest, "Instance is running")
+			return
+		}
 		delete(f.objects, path)
 		ok(nil)
 	}
+}
+
+// state reads or changes whether an instance runs.
+func (f *fake) state(path string, r *http.Request, ok func(any), fail func(int, string)) {
+	o, _, exists := f.object(path)
+	if !exists {
+		fail(http.StatusNotFound, "Not Found")
+		return
+	}
+	code, _ := o["status_code"].(float64)
+	if r.Method == http.MethodGet {
+		processes := 0
+		if api.StatusCode(code) == api.Running {
+			processes = 3
+		}
+		ok(map[string]any{"processes": processes})
+		return
+	}
+	var body struct{ Action string }
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	switch body.Action {
+	case "start":
+		o["status_code"] = api.Running
+	case "stop":
+		o["status_code"] = api.Stopped
+	default:
+		fail(http.StatusBadRequest, "bad action "+body.Action)
+		return
+	}
+	f.objects[path] = o
+	ok(nil)
 }
 
 // unix serves f on a Unix socket and gives its path.
