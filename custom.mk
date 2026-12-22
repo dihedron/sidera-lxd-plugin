@@ -36,6 +36,10 @@ release: lint ## build a release version (requires a valid tag and the signing k
 	@test -n "$(GPG_FINGERPRINT)" || { echo "a release must be signed: set GPG_FINGERPRINT" >&2; exit 1; }
 	@$(MAKE) --no-print-directory go-release
 
+.PHONY: lab
+lab: ## run the operations against the LXD of this machine, in a project of their own (needs LXD)
+	@go test -count=1 -tags lab -v -run '^TestLab' ./internal/lxd
+
 .PHONY: clean
 clean: ## clean the binary directory
 	@rm -rf dist build coverage.txt
@@ -86,9 +90,5 @@ secrets: scanners ## scan the history and the working tree for secrets with gitl
 # Go files, such as the root)
 .PHONY: vuln
 vuln: ## check go.mod and the code for known vulnerabilities with govulncheck (run before every commit)
-	@# both always run: a finding in one must not hide the other
-	@rc=0; \
-	go run golang.org/x/vuln/cmd/govulncheck@latest -C cmd/sidereal-lxd -scan module || rc=1; \
-	go run golang.org/x/vuln/cmd/govulncheck@latest ./... || rc=1; \
-	exit $$rc
+	@scripts/govulncheck.sh
 

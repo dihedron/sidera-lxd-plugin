@@ -6,7 +6,7 @@ The design is in sidereal's repository: [sidereal-lxd-plugin.md](https://github.
 
 ## Status
 
-Not released; there are no operations yet. The plugin loads in sidereal, and the plan of the specification adds the operations step by step.
+Not released. The plugin connects to LXD, on its Unix socket or over HTTPS with a pinned server certificate, and reads objects: `lxd.connect`, `lxd.info` and `lxd.query` (step 1 of the plan). The operations that change LXD come with the next steps.
 
 ## Install
 
@@ -23,11 +23,29 @@ Building needs Go (the version in `go.mod`), [GoReleaser](https://goreleaser.com
 load("@op//lxd", "lxd")
 
 def main(ctx):
-    lx = lxd.connect(project = "lab", owner = "user.managed-by-sidereal")
-    lxd.instance(lx, name = "web-01", image = "images:debian/12/cloud", state = "running")
+    # The local LXD, on its Unix socket (the snap's, or /var/lib/lxd/unix.socket).
+    lx = lxd.connect(project = "lab")
+
+    # A remote LXD over HTTPS: a trusted client certificate, and the server's
+    # certificate, which is the only one accepted.
+    far = lxd.connect(
+        url = "https://lxd.example.org:8443",
+        client_cert = secret("file:certs/client.crt"),
+        client_key = secret("file:certs/client.key"),
+        server_cert = secret("file:certs/server.crt"),
+        project = "lab",
+    )
+
+    web = lxd.info(lx, kind = "instance", name = "web-01")
+    if web.out.exists:
+        log("web-01 is", json.decode(web.out.json)["status"])
+    api = json.decode(lxd.query(far, path = "/1.0").out.json)
+    return api["api_version"]
 ```
 
-The operations come with the steps of the plan; the specification shows all of them, with complete plays.
+`lxd.info` reads a project, network, storage pool, storage volume (with `pool`), profile or instance; `lxd.query` reads any path of the API with GET, in the endpoint's project unless the path names one. An object that is not there gives `exists = False`, not an error. `sidereal operation show lxd.info` lists the arguments; the specification shows the operations still to come, with complete plays.
+
+`make lab` runs the operations against the LXD of this machine, in a project of their own that it removes afterwards: on the Unix socket, and over HTTPS when LXD listens on it (`lxc config set core.https_address 127.0.0.1:8443`), with a client certificate trusted for that project only and removed at the end.
 
 ## Build
 

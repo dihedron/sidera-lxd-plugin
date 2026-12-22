@@ -1,0 +1,15 @@
+# Findings of govulncheck reviewed and accepted: one OSV id per line, then the
+# reason. scripts/govulncheck.sh fails on any finding that is not listed here.
+#
+# The entries below are bugs of the LXD daemon, not of its Go client. The Go
+# vulnerability database records them against the whole module
+# github.com/canonical/lxd with fixes in LXD's own versions (5.21.x, 6.x),
+# which the pseudo-versions of the module cannot match, so every version is
+# reported. The plugin imports only client/ and shared/api, at a commit of
+# main later than every fix. Reviewed 2026-12-22 against LXD 6.10.3.
+GO-2025-3999  # CVE-2025-54289: the daemon's operations API (fixed in 5.21.4, 6.5)
+GO-2025-4003  # CVE-2025-54286: CSRF in the LXD-UI (fixed in 5.21.4, 6.5)
+GO-2025-4121  # local privilege escalation through custom volumes, in the daemon (fixed in 5.21.5, 6.6)
+GO-2026-5306  # CVE-2026-34179: the daemon's checks of restricted certificates (fixed in 5.21.5, 6.8)
+GO-2026-5368  # CVE-2026-34177: lxd/project/limits, a daemon package the plugin does not import
+GO-2026-5576  # CVE-2026-34178: lxd/backup, a daemon package the plugin does not import

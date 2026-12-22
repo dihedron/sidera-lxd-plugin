@@ -15,7 +15,26 @@ func Plugin() *sdk.Plugin {
 		Name:    "lxd",
 		Version: metadata.VersionMajor + "." + metadata.VersionMinor + "." + metadata.VersionPatch,
 		Doc:     "Manages LXD: projects, networks, storage, profiles, instances and snapshots.",
-		// shortcut: no operations yet; the plan of the spec adds them step by step
-		Namespaces: []sdk.Namespace{},
+		Namespaces: []sdk.Namespace{{
+			Name: "lxd",
+			Connect: sdk.Endpoint[*session, connectIn]{
+				Doc:        "An LXD, through its Unix socket or over HTTPS, in one project",
+				Connect:    connect,
+				Disconnect: disconnect,
+			},
+			Operations: []sdk.Operation{
+				reader("info", "Read an object: a project, network, storage pool or volume, profile or instance", info),
+				reader("query", "Read any path of the API with GET", query),
+			},
+		}},
 	}
+}
+
+// reader is an operation that only looks: it never counts as a change.
+func reader[In, Out any](name, doc string, f func(sdk.Ctx, *session, In) (Out, error)) sdk.Operation {
+	look := func(ctx sdk.Ctx, s *session, in In) (sdk.Plan[Out], error) {
+		out, err := f(ctx, s, in)
+		return sdk.Plan[Out]{Out: out}, err
+	}
+	return sdk.APIOp[*session, In, Out]{Name: name, Doc: doc, Idempotent: true, Check: look, Fused: look}
 }
