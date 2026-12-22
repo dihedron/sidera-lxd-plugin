@@ -2,6 +2,7 @@ package lxd
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
@@ -58,21 +59,39 @@ func query(ctx sdk.Ctx, s *session, in queryIn) (objectOut, error) {
 // get reads path in the endpoint's project. An object that is not there is
 // not an error: Exists says so.
 func (s *session) get(ctx context.Context, path string) (objectOut, error) {
+	raw, _, err := s.read(ctx, path)
+	if err != nil || raw == nil {
+		return objectOut{}, err
+	}
+	return objectOut{Exists: true, JSON: string(raw)}, nil
+}
+
+// read gives the object at path, nil if there is none, and its ETag.
+func (s *session) read(ctx context.Context, path string) (json.RawMessage, string, error) {
+	u, err := s.at(path)
+	if err != nil {
+		return nil, "", err
+	}
+	r, etag, err := s.client(ctx).RawQuery(http.MethodGet, u, nil, "")
+	if api.StatusErrorCheck(err, http.StatusNotFound) {
+		return nil, "", nil
+	}
+	if err != nil {
+		return nil, "", sdk.Errorf("lxd", "lxd at %s: GET %s: %v", s.where, path, err)
+	}
+	return r.Metadata, etag, nil
+}
+
+// at adds the endpoint's project to path, unless it names one.
+func (s *session) at(path string) (string, error) {
 	u, err := url.Parse(path)
 	if err != nil {
-		return objectOut{}, sdk.Errorf("invalid_argument", "path %q: %v", path, err)
+		return "", sdk.Errorf("invalid_argument", "path %q: %v", path, err)
 	}
 	q := u.Query()
 	if !q.Has("project") {
 		q.Set("project", s.project)
 	}
 	u.RawQuery = q.Encode()
-	r, _, err := s.client(ctx).RawQuery(http.MethodGet, u.String(), nil, "")
-	if api.StatusErrorCheck(err, http.StatusNotFound) {
-		return objectOut{}, nil
-	}
-	if err != nil {
-		return objectOut{}, sdk.Errorf("lxd", "lxd at %s: GET %s: %v", s.where, u.Path, err)
-	}
-	return objectOut{Exists: true, JSON: string(r.Metadata)}, nil
+	return u.String(), nil
 }

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/dihedron/sidereal/pkg/sdk"
+	"github.com/dihedron/sidereal/pkg/sdk/sdktest"
 )
 
 // labProject is the only project the lab tests make, use and remove.
@@ -125,5 +127,61 @@ func TestLabHTTPS(t *testing.T) {
 		t.Error("connected to a server whose certificate is not the pinned one")
 	} else {
 		t.Logf("another server certificate: %v", err)
+	}
+}
+
+// TestLabObjects runs every kind of object through the engine twice, created,
+// changed and deleted, against the LXD of this machine. Storage pools and
+// bridges belong to no project: the test makes its own, tagged, without
+// addresses, and removes them.
+func TestLabObjects(t *testing.T) {
+	labSetup(t)
+	const (
+		pool   = "sidereal-plugin-test"
+		bridge = "sptest0"
+		sub    = "sidereal-plugin-test-p"
+	)
+	t.Cleanup(func() {
+		for _, args := range [][]string{
+			{"profile", "delete", "small", "--project", labProject},
+			{"storage", "volume", "delete", pool, "v", "--project", labProject},
+			{"storage", "delete", pool},
+			{"network", "delete", bridge},
+			{"project", "delete", sub},
+		} {
+			_ = exec.Command("lxc", args...).Run()
+		}
+	})
+	lx := `lxd.connect(project = "` + labProject + `", owner = "user.sidereal-plugin-test")`
+	for _, call := range []string{
+		`lxd.project(%[1]s, name = "` + sub + `", config = {"limits.cpu": "2"}, features = {"images": False})`,
+		`lxd.project(%[1]s, name = "` + sub + `", config = {"limits.cpu": "4"}, description = "four")`,
+		`lxd.project(%[1]s, name = "` + sub + `", state = "absent")`,
+		`lxd.storage_pool(%[1]s, name = "` + pool + `", driver = "dir")`,
+		`lxd.storage_pool(%[1]s, name = "` + pool + `", description = "lab")`,
+		`lxd.storage_volume(%[1]s, pool = "` + pool + `", name = "v", size = "1GiB")`,
+		`lxd.storage_volume(%[1]s, pool = "` + pool + `", name = "v", size = "2GiB")`,
+		`lxd.profile(%[1]s, name = "small", config = {"limits.cpu": "1"}, devices = {"root": {"type": "disk", "path": "/", "pool": "` + pool + `"}})`,
+		`lxd.profile(%[1]s, name = "small", devices = {"root": {"type": "disk", "path": "/", "pool": "` + pool + `", "size": "5GiB"}})`,
+		`lxd.network(%[1]s, name = "` + bridge + `", type = "bridge", config = {"ipv4.address": "none", "ipv6.address": "none"})`,
+		`lxd.network(%[1]s, name = "` + bridge + `", description = "lab")`,
+		`lxd.profile(%[1]s, name = "small", state = "absent")`,
+		`lxd.storage_volume(%[1]s, pool = "` + pool + `", name = "v", state = "absent")`,
+		`lxd.storage_pool(%[1]s, name = "` + pool + `", state = "absent")`,
+		`lxd.network(%[1]s, name = "` + bridge + `", state = "absent")`,
+	} {
+		sdktest.Idempotent(t, Plugin(), sdktest.Shell{}, fmt.Sprintf(call, lx))
+	}
+
+	// What the play does not own is neither changed nor deleted.
+	lxc(t, "profile", "create", "theirs", "--project", labProject)
+	t.Cleanup(func() { _ = exec.Command("lxc", "profile", "delete", "theirs", "--project", labProject).Run() })
+	s, err := connect(t.Context(), connectIn{Project: labProject, Owner: "user.sidereal-plugin-test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = disconnect(context.Background(), s) }()
+	if _, err := s.reconcile(t.Context(), profileIn{Name: "theirs", State: "absent"}.want(), true); err == nil || !strings.Contains(err.Error(), "lacks user.sidereal-plugin-test=yes") {
+		t.Errorf("deleting a profile the play does not own: %v", err)
 	}
 }

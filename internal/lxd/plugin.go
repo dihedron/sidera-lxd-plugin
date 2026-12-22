@@ -25,6 +25,11 @@ func Plugin() *sdk.Plugin {
 			Operations: []sdk.Operation{
 				reader("info", "Read an object: a project, network, storage pool or volume, profile or instance", info),
 				reader("query", "Read any path of the API with GET", query),
+				object[projectIn]("project", "Keep a project as the play says, or absent"),
+				object[networkIn]("network", "Keep a network as the play says, or absent"),
+				object[storagePoolIn]("storage_pool", "Keep a storage pool as the play says, or absent"),
+				object[storageVolumeIn]("storage_volume", "Keep a custom storage volume as the play says, or absent"),
+				object[profileIn]("profile", "Keep a profile as the play says, or absent"),
 			},
 		}},
 	}
