@@ -6,16 +6,39 @@ The design is in sidereal's repository: [sidereal-lxd-plugin.md](https://github.
 
 ## Status
 
-Not released. The plugin connects to LXD, on its Unix socket or over HTTPS with a pinned server certificate (`lxd.connect`), reads objects (`lxd.info`, `lxd.query`), keeps projects, networks, storage pools, storage volumes, profiles, instances and snapshots as a play says, and runs commands and copies files inside instances through LXD (steps 1 to 4 of the plan).
+Version 0.0.1, the first release: a test release, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidereal 0.0.1 or later; `host_key` and `local.read`, which plays that make machines use, come with the release of sidereal after 0.0.1.
+
+New in 0.0.1:
+
+- **Endpoints**: `lxd.connect` on the Unix socket, or over HTTPS with a client certificate and a pinned server certificate; a project and an `owner` key for each.
+- **Objects**: projects, networks, storage pools and volumes, profiles and instances kept as a play says, with diffs, `exact`, ETags, and `owner` guarding what the play did not make; `lxd.object` for the rest of the API.
+- **Instances**: containers and virtual machines, running, stopped or absent, `wait_agent`, and their `ipv4` and `addresses`.
+- **Inside instances**, through LXD and not SSH: `lxd.exec`, `lxd.file_put` and `lxd.file_get`, snapshots and `lxd.restore`; secrets never appear in results or events.
+- **Reading**: `lxd.info` and `lxd.query`.
+- **Signed releases**: archives for Linux, macOS and Windows.
+
+Known limits:
+
+- On an instance that exists, `image` is compared only when it is a fingerprint, not an alias.
+- `make lab` does not check `ipv4` and `addresses`: its bridge has no addresses.
+- A `PATCH` without `config` makes LXD 5.21 fail (its handler panics); `lxd.object` sends an empty one. The bug is in LXD, not reported yet.
+- Six advisories of the LXD daemon are listed in `.govulncheck-ignore`: they are in code of LXD's module that the plugin does not run.
+- The guides are not written yet (sidereal's backlog, B-30).
 
 ## Install
 
+Download the archive for your platform from the [releases](https://github.com/dihedron/sidereal-lxd-plugin/releases), with `checksums.txt` and `checksums.txt.asc`, then:
+
 ```bash
-make                                          # lint, then build for this platform into dist/
-sidereal plugin install lxd@0.0.0 dist/sidereal-lxd_linux_amd64_v1/sidereal-lxd
+curl -fsSLO https://raw.githubusercontent.com/dihedron/sidereal-lxd-plugin/main/packaging/signing-key.asc
+gpg --import signing-key.asc
+gpg --verify checksums.txt.asc checksums.txt      # "Good signature from sidereal-lxd-plugin packaging"
+sha256sum --check --ignore-missing checksums.txt  # "OK" for your archive
+tar xzf sidereal-lxd-plugin_0.0.1_Linux_x86_64.tar.gz sidereal-lxd
+sidereal plugin install lxd@0.0.1 ./sidereal-lxd   # in the project: copies it and pins it in sidereal.lock
 ```
 
-Building needs Go (the version in `go.mod`), [GoReleaser](https://goreleaser.com) v2 and golangci-lint v2.14.
+From source, `make` builds it into `dist/` (see Build).
 
 ## Use
 
@@ -98,7 +121,7 @@ Inside instances, through LXD rather than SSH (for a virtual machine, `lxd-agent
                body = json.encode({"egress": [{"action": "allow", "state": "enabled"}]}))
 ```
 
-`lxd.info` reads a project, network, storage pool, storage volume (with `pool`), profile or instance; `lxd.query` reads any path of the API with GET, in the endpoint's project unless the path names one. An object that is not there gives `exists = False`, not an error. `sidereal operation show lxd.info` lists the arguments; the specification shows the operations still to come, with complete plays.
+`lxd.info` reads a project, network, storage pool, storage volume (with `pool`), profile or instance; `lxd.query` reads any path of the API with GET, in the endpoint's project unless the path names one. An object that is not there gives `exists = False`, not an error. `sidereal operation show lxd.info` lists the arguments; the specification has complete plays.
 
 `make lab` runs the operations against the LXD of this machine, in a project of their own, `sidereal-plugin-test`, with a storage pool of that name, a bridge `sptest0` without addresses, an Alpine container (downloaded) and an Alpine virtual machine (when the machine has the image), all removed afterwards: on the Unix socket, and over HTTPS when LXD listens on it (`lxc config set core.https_address 127.0.0.1:8443`), with a client certificate trusted for that project only and removed at the end.
 
@@ -109,6 +132,8 @@ make          # lint, then build for the current platform into dist/
 make test     # tests with coverage and the race detector
 make help     # every target
 ```
+
+Building needs Go (the version in `go.mod`), [GoReleaser](https://goreleaser.com) v2 and golangci-lint v2.14.
 
 [RELEASING.md](RELEASING.md) says how a release is made.
 
