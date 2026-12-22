@@ -194,7 +194,7 @@ func (w want) update(c current, owner string) (map[string]any, string) {
 		}
 		return slices.ContainsFunc(w.fixed, func(f fixed) bool { return f.field == "config."+k })
 	}
-	config := merge(c.Config, w.config, keep, "config.", func(v string) string { return v }, &diff)
+	config := merge(c.Config, settled(w.config, c.Config), keep, "config.", func(v string) string { return v }, &diff)
 	body := map[string]any{"description": description, "config": config}
 	for _, f := range w.carry {
 		if v, ok := c.raw[f]; ok {
@@ -215,6 +215,19 @@ func (w want) update(c current, owner string) (map[string]any, string) {
 
 // merge gives have with the keys of set, less those keep refuses, and writes
 // the difference to diff.
+// settled gives the config asked for, where an address asked as "auto" is
+// the one LXD chose: it replaces auto with an address of its own, and auto
+// set again would make it choose another one.
+func settled(want, have map[string]string) map[string]string {
+	out := maps.Clone(want)
+	for k, v := range want {
+		if v == "auto" && strings.HasSuffix(k, ".address") && have[k] != "" && have[k] != "none" {
+			out[k] = have[k]
+		}
+	}
+	return out
+}
+
 func merge[V any](have, set map[string]V, keep func(string) bool, prefix string, show func(V) string, diff *strings.Builder) map[string]V {
 	out := map[string]V{}
 	for _, k := range slices.Sorted(maps.Keys(have)) {

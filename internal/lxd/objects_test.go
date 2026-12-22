@@ -3,6 +3,7 @@ package lxd
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"testing"
 
@@ -138,5 +139,17 @@ func TestObjectsRefusals(t *testing.T) {
 	f.race = true
 	if _, err := s.reconcile(ctx, profileIn{Name: "p", State: "present", Config: map[string]string{"a": "b"}}.want(), true); kind(err) != "concurrent_modification" {
 		t.Errorf("race: %v", err)
+	}
+}
+
+// An address asked as auto is the one LXD chose for it, unless there is none.
+func TestSettled(t *testing.T) {
+	want := map[string]string{"ipv6.address": "auto", "ipv4.address": "auto", "bridge.mtu": "auto", "ipv4.nat": "true"}
+	got := settled(want, map[string]string{"ipv6.address": "fd42::1/64", "ipv4.address": "none", "bridge.mtu": "1500"})
+	if !maps.Equal(got, map[string]string{"ipv6.address": "fd42::1/64", "ipv4.address": "auto", "bridge.mtu": "auto", "ipv4.nat": "true"}) {
+		t.Errorf("settled: %v", got)
+	}
+	if want["ipv6.address"] != "auto" {
+		t.Error("settled changed what the course asked")
 	}
 }

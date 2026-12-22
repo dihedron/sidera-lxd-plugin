@@ -28,7 +28,7 @@ New in 0.0.1:
 - **Endpoints**: `lxd.connect` on the Unix socket, or over HTTPS with a client certificate and a pinned server certificate; a project and an `owner` key for each.
 - **Objects**: projects, networks, storage pools and volumes, profiles and instances kept as a course says, with diffs, `exact`, ETags, and `owner` guarding what the course did not make; `lxd.object` for the rest of the API.
 - **Instances**: containers and virtual machines, running, stopped or absent, `wait_agent`, and their `ipv4` and `addresses`.
-- **Inside instances**, through LXD and not SSH: `lxd.exec`, `lxd.file_put` and `lxd.file_get`, snapshots and `lxd.restore`; secrets never appear in results or events.
+- **Inside instances**, through LXD and not SSH: `lxd.exec` and `lxd.exec_query`, `lxd.file_put` and `lxd.file_get`, snapshots and `lxd.restore`; secrets never appear in results or events.
 - **Reading**: `lxd.info` and `lxd.query`.
 - **Signed releases**: archives for Linux, macOS and Windows.
 
@@ -127,7 +127,8 @@ Inside instances, through LXD rather than SSH (for a virtual machine, `lxd-agent
 - `lxd.exec` runs without a terminal and gives `rc`, `stdout` and `stderr`, each kept up to `max_output` bytes. A non-zero `rc` is not an error. Use `secret_env` for secrets: the engine redacts them in events and results.
 - `lxd.file_put` writes only when the content, mode or owner differ. With `secret_data`, no diff shows the content.
 - `lxd.file_get` fails on a file longer than `max_bytes`.
-- `lxd.restore` and `lxd.exec` always count as changes.
+- `lxd.restore` and `lxd.exec` always count as changes; `lxd.exec_query`, for a command that only looks (such as `cloud-init status --wait`), never does.
+- A config key ending in `.address` asked as `auto`, such as a network's `ipv6.address`, is kept as the address LXD chose for it: setting `auto` again would make LXD choose another.
 
 `lxd.object` keeps any other object of the API that is created with POST, changed with PATCH and deleted with DELETE, such as network ACLs, forwards or zones. Only the fields of `body` (JSON) are compared:
 

@@ -285,3 +285,13 @@ func TestMalformedPaths(t *testing.T) {
 		t.Errorf("missing log: %v", err)
 	}
 }
+
+// A command that only looks never counts as a change.
+func TestExecQuery(t *testing.T) {
+	f := insideFake()
+	s := newSession(t, f, "user.owner")
+	p, err := execQuery(sdk.Ctx{Context: t.Context()}, s, execIn{Instance: "c", Argv: []string{"cloud-init", "status"}, MaxOutput: 1 << 20})
+	if err != nil || p.Changed || p.Out.Stdout != "cloud-init status" || len(f.execs) != 1 {
+		t.Errorf("%+v, %v", p, err)
+	}
+}
