@@ -1,0 +1,20 @@
+_APPLICATION_NAME := sidereal-lxd
+_APPLICATION_VERSION_MAJOR := 0
+_APPLICATION_VERSION_MINOR := 0
+_APPLICATION_VERSION_PATCH := 0
+_APPLICATION_VERSION=$(_APPLICATION_VERSION_MAJOR).$(_APPLICATION_VERSION_MINOR).$(_APPLICATION_VERSION_PATCH)
+_APPLICATION_DESCRIPTION := The LXD plugin of sidereal: projects, networks, storage, profiles, instances and snapshots.
+_APPLICATION_COPYRIGHT := 2026 © Andrea Funtò
+_APPLICATION_LICENSE := AGPL-3.0-only
+_APPLICATION_LICENSE_URL := https://www.gnu.org/licenses/agpl-3.0.html
+_APPLICATION_MAINTAINER=dihedron.dev@gmail.com
+_APPLICATION_VENDOR=dihedron.dev@gmail.com
+_APPLICATION_PRODUCER_URL=https://github.com/dihedron/
+_APPLICATION_DOWNLOAD_URL=$(_APPLICATION_PRODUCER_URL)sidereal-lxd-plugin
+_APPLICATION_METADATA_PACKAGE=$$(grep "module .*" go.mod | sed 's/module //gi')/pkg/metadata
+#_APPLICATION_DOTENV_VAR_NAME=
+
+include help.mk
+include go.mk
+include release.mk
+-include custom.mk

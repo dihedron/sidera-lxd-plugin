@@ -1,0 +1,2 @@
+# They run on the hosts, where sh refuses CRLF.
+*.sh text eol=lf
