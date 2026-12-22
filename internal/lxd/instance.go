@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -79,7 +82,63 @@ func (in instanceIn) want() want {
 
 // instance keeps an instance as the play says: the object, then whether it
 // runs.
-func (s *session) instance(ctx context.Context, in instanceIn, write bool) (sdk.Plan[objectOut], error) {
+// instanceOut is an instance and, when it runs, its addresses.
+type instanceOut struct {
+	Exists    bool                `sidereal:"exists"`
+	JSON      string              `sidereal:"json" doc:"the instance as LXD gives it, for json.decode"`
+	IPv4      string              `sidereal:"ipv4" doc:"its first global IPv4 address, by interface name; empty when it has none yet"`
+	Addresses map[string][]string `sidereal:"addresses" doc:"global addresses by interface, as the instance names them"`
+}
+
+func (s *session) instance(ctx context.Context, in instanceIn, write bool) (sdk.Plan[instanceOut], error) {
+	p, err := s.keepInstance(ctx, in, write)
+	out := sdk.Plan[instanceOut]{Changed: p.Changed, Diff: p.Diff, Out: instanceOut{Exists: p.Out.Exists, JSON: p.Out.JSON}}
+	if err != nil || !p.Out.Exists || in.State != "running" {
+		return out, err
+	}
+	out.Out.IPv4, out.Out.Addresses, err = s.addresses(ctx, "/1.0/instances/"+url.PathEscape(in.Name))
+	return out, err
+}
+
+// addresses reads the global addresses of a running instance.
+func (s *session) addresses(ctx context.Context, path string) (string, map[string][]string, error) {
+	raw, _, err := s.read(ctx, path+"/state")
+	if err != nil || raw == nil {
+		return "", nil, err
+	}
+	var state struct {
+		Network map[string]struct {
+			Addresses []struct{ Family, Address, Scope string }
+		}
+	}
+	if err := json.Unmarshal(raw, &state); err != nil {
+		return "", nil, sdk.Errorf("lxd", "lxd at %s: %s/state: %v", s.where, path, err)
+	}
+	all := map[string][]string{}
+	for name, n := range state.Network {
+		for _, a := range n.Addresses {
+			if a.Scope == "global" {
+				all[name] = append(all[name], a.Address)
+			}
+		}
+	}
+	ipv4 := ""
+	for _, name := range slices.Sorted(maps.Keys(all)) {
+		if ipv4 != "" {
+			break
+		}
+		for _, a := range all[name] {
+			if ip, err := netip.ParseAddr(a); err == nil && ip.Is4() {
+				ipv4 = a
+				break
+			}
+		}
+	}
+	return ipv4, all, nil
+}
+
+// keepInstance keeps the object, then whether it runs.
+func (s *session) keepInstance(ctx context.Context, in instanceIn, write bool) (sdk.Plan[objectOut], error) {
 	w := in.want()
 	path := w.collection + "/" + url.PathEscape(w.name)
 	title := "instance " + w.name
@@ -200,7 +259,7 @@ func (s *session) answering(ctx context.Context, path string) (bool, error) {
 }
 
 func instanceOp() sdk.Operation {
-	return keep("instance", "Keep an instance as the play says: running, stopped or absent", func(ctx context.Context, s *session, in instanceIn, write bool) (sdk.Plan[objectOut], error) {
+	return keep("instance", "Keep an instance as the play says: running, stopped or absent", func(ctx context.Context, s *session, in instanceIn, write bool) (sdk.Plan[instanceOut], error) {
 		return s.instance(ctx, in, write)
 	})
 }

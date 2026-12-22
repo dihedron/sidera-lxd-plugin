@@ -276,7 +276,18 @@ func (f *fake) state(path string, r *http.Request, ok func(any), fail func(int, 
 		if api.StatusCode(code) == api.Running {
 			processes = 3
 		}
-		ok(map[string]any{"processes": processes})
+		state := map[string]any{"processes": processes}
+		if processes > 0 {
+			addr := func(family, address, scope string) map[string]any {
+				return map[string]any{"family": family, "address": address, "scope": scope}
+			}
+			state["network"] = map[string]any{
+				"lo":     map[string]any{"addresses": []any{addr("inet", "127.0.0.1", "local")}},
+				"enp6s0": map[string]any{"addresses": []any{addr("inet6", "fd42::6", "global")}},
+				"enp5s0": map[string]any{"addresses": []any{addr("inet6", "fe80::5", "link"), addr("inet", "10.0.0.5", "global"), addr("inet6", "fd42::5", "global")}},
+			}
+		}
+		ok(state)
 		return
 	}
 	var body struct{ Action string }
