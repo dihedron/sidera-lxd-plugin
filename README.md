@@ -8,7 +8,12 @@ The design is in sidereal's repository: [sidereal-lxd-plugin.md](https://github.
 
 ## Status
 
-Version 0.1.1, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidereal 0.2.0 or later.
+Version 0.1.2, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidereal 0.2.0 or later.
+
+New in 0.1.2:
+
+- **`lxd.exec_query`**: a command that only looks, such as `cloud-init status --wait`, never counts as a change, so that a second run of a course reports none.
+- **Addresses asked as `auto`**: kept as the address LXD chose. Before, each run set `auto` again, and LXD chose a new one (an IPv6 prefix of a network, for example).
 
 New in 0.1.1:
 
