@@ -8,7 +8,11 @@ The design is in sidereal's repository: [sidereal-lxd-plugin.md](https://github.
 
 ## Status
 
-Version 0.1.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidereal 0.2.0 or later.
+Version 0.1.1, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidereal 0.2.0 or later.
+
+New in 0.1.1:
+
+- **Instances**: a start or a stop that something else made first, such as `boot.autostart` when the host of the instances boots, is no longer a failure.
 
 New in 0.1.0:
 
