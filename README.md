@@ -6,7 +6,7 @@ The design is in sidereal's repository: [sidereal-lxd-plugin.md](https://github.
 
 ## Status
 
-Not released. The plugin connects to LXD, on its Unix socket or over HTTPS with a pinned server certificate (`lxd.connect`), reads objects (`lxd.info`, `lxd.query`), and keeps projects, networks, storage pools, storage volumes and profiles as a play says (steps 1 and 2 of the plan). Instances, snapshots, `exec` and files come with the next steps.
+Not released. The plugin connects to LXD, on its Unix socket or over HTTPS with a pinned server certificate (`lxd.connect`), reads objects (`lxd.info`, `lxd.query`), and keeps projects, networks, storage pools, storage volumes, profiles and instances as a play says (steps 1 to 3 of the plan). Snapshots, `exec` and files come with the next step.
 
 ## Install
 
@@ -55,6 +55,19 @@ Projects, networks, storage pools, storage volumes and profiles each have an ide
     lxd.project(lx, name = "scratch", features = {"images": False}, state = "absent")
 ```
 
+Instances, containers or virtual machines, are `running` (the default), `stopped` or `absent`:
+
+```python
+    lxd.instance(lx, name = "web-01", type = "virtual-machine", image = "images:debian/12/cloud",
+                 profiles = ["small"], config = {"security.secureboot": "false"}, wait_agent = True)
+    lxd.instance(lx, name = "old", state = "absent")    # stopped first
+```
+
+- `image` is needed to create the instance. It is an alias or a fingerprint, on the endpoint's LXD, on `server` (with `protocol`), or after `images:`, `ubuntu:` or `ubuntu-daily:`.
+- On an instance that exists, `image` is compared only when it is a fingerprint.
+- `wait_agent = True` waits until the instance answers. For a virtual machine, that means until `lxd-agent` is up.
+- `devices` are the instance's own, not those of its profiles.
+
 - `config` and `devices` are compared key by key. The play's keys are set, and the others stay as they are, unless `exact = True`.
 - What only the creation sets (a network's `type`, a pool's `driver` and `source`, a volume's `content_type`, a project's `features`) is never changed in place. A different value fails with `precondition`.
 - With `owner`, every object the plugin creates gets that config key set to `yes`. An object without it is read, but never changed or deleted.
@@ -63,7 +76,7 @@ Projects, networks, storage pools, storage volumes and profiles each have an ide
 
 `lxd.info` reads a project, network, storage pool, storage volume (with `pool`), profile or instance; `lxd.query` reads any path of the API with GET, in the endpoint's project unless the path names one. An object that is not there gives `exists = False`, not an error. `sidereal operation show lxd.info` lists the arguments; the specification shows the operations still to come, with complete plays.
 
-`make lab` runs the operations against the LXD of this machine, in a project of their own, `sidereal-plugin-test`, with a storage pool of that name and a bridge `sptest0` without addresses, all removed afterwards: on the Unix socket, and over HTTPS when LXD listens on it (`lxc config set core.https_address 127.0.0.1:8443`), with a client certificate trusted for that project only and removed at the end.
+`make lab` runs the operations against the LXD of this machine, in a project of their own, `sidereal-plugin-test`, with a storage pool of that name, a bridge `sptest0` without addresses, an Alpine container (downloaded) and an Alpine virtual machine (when the machine has the image), all removed afterwards: on the Unix socket, and over HTTPS when LXD listens on it (`lxc config set core.https_address 127.0.0.1:8443`), with a client certificate trusted for that project only and removed at the end.
 
 ## Build
 

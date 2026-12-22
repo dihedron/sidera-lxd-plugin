@@ -1,0 +1,115 @@
+package lxd
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/dihedron/sidereal/pkg/sdk/sdktest"
+)
+
+// An instance goes through every state, twice each, through the engine.
+func TestInstanceIdempotent(t *testing.T) {
+	poll = time.Millisecond
+	f := newFake()
+	lx := fmt.Sprintf("lxd.connect(socket = %q, project = \"lab\", owner = \"user.owner\")", f.unix(t))
+	for _, call := range []string{
+		`lxd.instance(%s, name = "c1", image = "images:alpine/3.20", profiles = ["default"], config = {"limits.cpu": "1"})`,
+		`lxd.instance(%s, name = "c1", state = "stopped")`,
+		`lxd.instance(%s, name = "c1", config = {"limits.cpu": "2"}, wait_agent = True)`,
+		`lxd.instance(%s, name = "c1", devices = {"data": {"type": "disk", "source": "/srv", "path": "/srv"}}, profiles = [])`,
+		`lxd.instance(%s, name = "c1", state = "absent")`,
+	} {
+		sdktest.Idempotent(t, Plugin(), sdktest.Shell{}, fmt.Sprintf(call, lx))
+	}
+	f.asked(t, "PUT /1.0/instances/c1/state?project=lab")
+	if f.look("/1.0/instances/c1") != nil {
+		t.Error("instance c1 is still there")
+	}
+}
+
+func TestInstanceSource(t *testing.T) {
+	for _, c := range []struct {
+		in   instanceIn
+		want map[string]string
+	}{
+		{instanceIn{Image: "images:alpine/3.20", Protocol: "simplestreams"}, map[string]string{"type": "image", "alias": "alpine/3.20", "server": "https://images.lxd.canonical.com", "protocol": "simplestreams"}},
+		{instanceIn{Image: "9258a31e2289"}, map[string]string{"type": "image", "fingerprint": "9258a31e2289"}},
+		{instanceIn{Image: "debian/12", Server: "https://example.org", Protocol: "lxd"}, map[string]string{"type": "image", "alias": "debian/12", "server": "https://example.org", "protocol": "lxd"}},
+		{instanceIn{Image: "mine:x"}, map[string]string{"type": "image", "alias": "mine:x"}},
+	} {
+		if got := c.in.source(); !maps.Equal(got, c.want) {
+			t.Errorf("%+v: %v, want %v", c.in, got, c.want)
+		}
+	}
+}
+
+func TestInstanceRefusals(t *testing.T) {
+	poll = time.Millisecond
+	f := newFake()
+	f.objects["/1.0/instances/vm"] = map[string]any{"name": "vm", "type": "virtual-machine", "status_code": 103,
+		"config": map[string]string{"user.owner": "yes", "volatile.base_image": "9258a31e2289abcd"}}
+	f.objects["/1.0/instances/theirs"] = map[string]any{"name": "theirs", "type": "container", "status_code": 103, "config": map[string]string{}}
+	s := newSession(t, f, "user.owner")
+	ctx := t.Context()
+
+	for _, c := range []struct {
+		in        instanceIn
+		kind, has string
+	}{
+		{instanceIn{Name: "new", State: "running", Type: "container"}, "invalid_argument", "image: needed"},
+		{instanceIn{Name: "vm", State: "running", Type: "container"}, "precondition", `type is "virtual-machine"`},
+		{instanceIn{Name: "vm", State: "running", Type: "virtual-machine", Image: "1ddb98ec9752"}, "precondition", "image is"},
+		{instanceIn{Name: "theirs", State: "stopped", Type: "container"}, "precondition", "lacks user.owner=yes"},
+		{instanceIn{Name: "theirs", State: "absent", Type: "container"}, "precondition", "lacks user.owner=yes"},
+	} {
+		if _, err := s.instance(ctx, c.in, true); kind(err) != c.kind || !strings.Contains(err.Error(), c.has) {
+			t.Errorf("%+v: %v", c.in, err)
+		}
+	}
+	// The same image, by a prefix of its fingerprint, is fine.
+	if p, err := s.instance(ctx, instanceIn{Name: "vm", State: "running", Type: "virtual-machine", Image: "9258a31e2289"}, true); err != nil || p.Changed {
+		t.Errorf("same image: %+v, %v", p, err)
+	}
+	if f.look("/1.0/instances/theirs")["status_code"] != float64(103) {
+		t.Error("stopped what the play does not own")
+	}
+}
+
+func TestInstanceCheckMode(t *testing.T) {
+	f := newFake()
+	f.objects["/1.0/instances/c"] = map[string]any{"name": "c", "type": "container", "status_code": 102, "config": map[string]string{"user.owner": "yes"}}
+	s := newSession(t, f, "user.owner")
+	p, err := s.instance(t.Context(), instanceIn{Name: "c", State: "running", Type: "container", Config: map[string]string{"limits.cpu": "1"}}, false)
+	if err != nil || !p.Changed || p.Diff != "~ instance c\n+ config.limits.cpu: 1\n- status: Stopped\n+ status: Running\n" {
+		t.Fatalf("%+v, %v", p, err)
+	}
+	p, err = s.instance(t.Context(), instanceIn{Name: "new", State: "running", Type: "container", Image: "images:alpine/3.20", Protocol: "simplestreams"}, false)
+	if err != nil || !p.Changed || !strings.Contains(p.Diff, "+ source.alias: alpine/3.20\n") || !strings.HasSuffix(p.Diff, "- status: Stopped\n+ status: Running\n") {
+		t.Fatalf("new: %+v, %v", p, err)
+	}
+	for _, r := range f.requests {
+		if !strings.HasPrefix(r, "GET ") {
+			t.Errorf("check mode sent %s", r)
+		}
+	}
+}
+
+func TestInstanceAnswers(t *testing.T) {
+	poll = time.Millisecond
+	f := newFake()
+	f.objects["/1.0/instances/ready"] = map[string]any{"name": "ready", "status_code": 113}
+	f.objects["/1.0/instances/silent"] = map[string]any{"name": "silent", "status_code": 102}
+	s := newSession(t, f, "")
+	if err := s.answers(t.Context(), "/1.0/instances/ready"); err != nil {
+		t.Errorf("ready: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	if err := s.answers(ctx, "/1.0/instances/silent"); kind(err) != "timeout" {
+		t.Errorf("silent: %v", err)
+	}
+}

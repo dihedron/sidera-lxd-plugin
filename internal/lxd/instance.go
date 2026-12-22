@@ -1,0 +1,209 @@
+package lxd
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/canonical/lxd/shared/api"
+	"github.com/dihedron/sidereal/pkg/sdk"
+)
+
+type instanceIn struct {
+	Name        string                       `sidereal:"name,required"`
+	State       string                       `sidereal:"state,enum=running|stopped|absent,default=running" doc:"running, stopped or absent; absent stops the instance first"`
+	Type        string                       `sidereal:"type,enum=container|virtual-machine,default=container" doc:"container or virtual-machine; only the creation sets it"`
+	Image       string                       `sidereal:"image" doc:"needed to create the instance: an alias or a fingerprint, on the server of the endpoint, on server, or after images:, ubuntu: or ubuntu-daily:, as images:alpine/3.20; only the creation uses it"`
+	Server      string                       `sidereal:"server" doc:"the image server, such as https://images.lxd.canonical.com"`
+	Protocol    string                       `sidereal:"protocol,enum=simplestreams|lxd,default=simplestreams" doc:"the protocol of server"`
+	Profiles    []string                     `sidereal:"profiles" doc:"the profiles, in order; unset keeps those there are (at creation: default)"`
+	Description *string                      `sidereal:"description" doc:"the description; unset keeps the one there is"`
+	Config      map[string]string            `sidereal:"config" doc:"config keys to set; the others stay as they are unless exact"`
+	Devices     map[string]map[string]string `sidereal:"devices" doc:"devices of the instance itself (not of its profiles) to set, each whole"`
+	Exact       bool                         `sidereal:"exact" doc:"remove the config keys and devices the play does not give, except the owner key and LXD's volatile.* and image.*"`
+	WaitAgent   bool                         `sidereal:"wait_agent" doc:"once running, wait until the instance answers: for a virtual machine, until lxd-agent is up, so that exec and files work"`
+}
+
+// remotes are the image servers a play may name by a prefix, as lxc does.
+var remotes = map[string]string{
+	"images":       "https://images.lxd.canonical.com",
+	"ubuntu":       "https://cloud-images.ubuntu.com/releases",
+	"ubuntu-daily": "https://cloud-images.ubuntu.com/daily",
+}
+
+var fingerprint = regexp.MustCompile(`^[0-9a-f]{12,64}$`)
+
+// source is where the creation takes the image from.
+func (in instanceIn) source() map[string]string {
+	image, server := in.Image, in.Server
+	if r, alias, ok := strings.Cut(image, ":"); ok && server == "" && remotes[r] != "" {
+		image, server = alias, remotes[r]
+	}
+	src := map[string]string{"type": "image"}
+	if server != "" {
+		src["server"], src["protocol"] = server, in.Protocol
+	}
+	if fingerprint.MatchString(image) {
+		src["fingerprint"] = image
+	} else {
+		src["alias"] = image
+	}
+	return src
+}
+
+func (in instanceIn) want() want {
+	w := want{kind: "instance", collection: "/1.0/instances", name: in.Name, present: in.State != "absent", exact: in.Exact,
+		description: in.Description, config: in.Config, devices: in.Devices, profiles: in.Profiles,
+		fixed: []fixed{{arg: "type", field: "type", value: in.Type}},
+		carry: []string{"architecture", "ephemeral", "stateful", "profiles"}}
+	if w.devices == nil {
+		w.devices = map[string]map[string]string{}
+	}
+	if in.Image == "" {
+		w.uncreatable = "image: needed to create the instance"
+	} else {
+		w.extra = map[string]any{"source": in.source()}
+		// shortcut: only a fingerprint is compared with the image of an
+		// instance there is; an alias would need its own lookup on the server.
+		if in.Server == "" && fingerprint.MatchString(in.Image) {
+			w.fixed = append(w.fixed, fixed{arg: "image", field: "config.volatile.base_image", value: in.Image, prefix: true})
+		}
+	}
+	return w
+}
+
+// instance keeps an instance as the play says: the object, then whether it
+// runs.
+func (s *session) instance(ctx context.Context, in instanceIn, write bool) (sdk.Plan[objectOut], error) {
+	w := in.want()
+	path := w.collection + "/" + url.PathEscape(w.name)
+	title := "instance " + w.name
+
+	c, err := s.current(ctx, path)
+	if err != nil {
+		return sdk.Plan[objectOut]{}, err
+	}
+	if !w.present {
+		// LXD deletes only a stopped instance.
+		if c != nil && c.StatusCode != api.Stopped {
+			if err := s.owns(title, *c); err != nil {
+				return sdk.Plan[objectOut]{}, err
+			}
+			if write {
+				if err := s.write(ctx, http.MethodPut, path+"/state", map[string]any{"action": "stop", "force": true}, ""); err != nil {
+					return sdk.Plan[objectOut]{}, fmt.Errorf("stop %s: %w", title, err)
+				}
+			}
+		}
+		return s.reconcile(ctx, w, write)
+	}
+
+	p, err := s.reconcile(ctx, w, write)
+	if err != nil {
+		return p, err
+	}
+	status := api.Stopped // as created
+	if write || c != nil {
+		if c, err = s.current(ctx, path); err != nil {
+			return p, err
+		}
+		if c != nil {
+			status = c.StatusCode
+		}
+	}
+	running := status == api.Running || status == api.Ready
+	if running != (in.State == "running") {
+		if c != nil {
+			if err := s.owns(title, *c); err != nil {
+				return p, err
+			}
+		}
+		action, show := "stop", "Stopped"
+		if in.State == "running" {
+			action, show = "start", "Running"
+		}
+		if !p.Changed {
+			p.Diff = "~ " + title + "\n"
+		}
+		p.Changed = true
+		p.Diff += "- status: " + status.String() + "\n+ status: " + show + "\n"
+		if write {
+			if err := s.write(ctx, http.MethodPut, path+"/state", map[string]any{"action": action, "timeout": 60}, ""); err != nil {
+				return p, fmt.Errorf("%s %s: %w", action, title, err)
+			}
+		}
+	}
+	if !write {
+		return p, nil
+	}
+	if in.WaitAgent && in.State == "running" {
+		if err := s.answers(ctx, path); err != nil {
+			return p, fmt.Errorf("%s: %w", title, err)
+		}
+	}
+	p.Out, err = s.get(ctx, path)
+	return p, err
+}
+
+// current reads an instance, nil if there is none.
+func (s *session) current(ctx context.Context, path string) (*current, error) {
+	raw, _, err := s.read(ctx, path)
+	if err != nil || raw == nil {
+		return nil, err
+	}
+	var c current
+	if err := json.Unmarshal(raw, &c); err != nil {
+		return nil, sdk.Errorf("lxd", "lxd at %s: %s: %v", s.where, path, err)
+	}
+	if err := json.Unmarshal(raw, &c.raw); err != nil {
+		return nil, sdk.Errorf("lxd", "lxd at %s: %s: %v", s.where, path, err)
+	}
+	return &c, nil
+}
+
+// poll is how often answers asks.
+var poll = time.Second
+
+// answers waits until the instance answers: LXD calls it ready, or it
+// reports processes, which a virtual machine does through its agent only.
+func (s *session) answers(ctx context.Context, path string) error {
+	t := time.NewTicker(poll)
+	defer t.Stop()
+	for {
+		ok, err := s.answering(ctx, path)
+		switch {
+		case ctx.Err() != nil:
+			return sdk.Errorf("timeout", "waiting for the agent: %v", ctx.Err())
+		case err != nil || ok:
+			return err
+		}
+		select {
+		case <-ctx.Done():
+		case <-t.C:
+		}
+	}
+}
+
+func (s *session) answering(ctx context.Context, path string) (bool, error) {
+	c, err := s.current(ctx, path)
+	if err != nil || (c != nil && c.StatusCode == api.Ready) {
+		return err == nil, err
+	}
+	raw, _, err := s.read(ctx, path+"/state")
+	var state struct{ Processes int64 }
+	return err == nil && raw != nil && json.Unmarshal(raw, &state) == nil && state.Processes > 0, err
+}
+
+func instanceOp() sdk.Operation {
+	run := func(write bool) func(sdk.Ctx, *session, instanceIn) (sdk.Plan[objectOut], error) {
+		return func(ctx sdk.Ctx, s *session, in instanceIn) (sdk.Plan[objectOut], error) {
+			return s.instance(ctx, in, write)
+		}
+	}
+	return sdk.APIOp[*session, instanceIn, objectOut]{Name: "instance", Doc: "Keep an instance as the play says: running, stopped or absent", Idempotent: true, Check: run(false), Fused: run(true)}
+}

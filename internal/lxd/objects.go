@@ -25,7 +25,9 @@ type want struct {
 	exact       bool
 	description *string                      // nil: as it is
 	config      map[string]string            // keys to set
-	devices     map[string]map[string]string // profiles only: devices to set
+	devices     map[string]map[string]string // profiles and instances: devices to set
+	profiles    []string                     // instances: the profiles, in order; nil keeps them
+	carry       []string                     // top-level fields a PUT must give back as they are
 	fixed       []fixed                      // what only the creation sets
 	extra       map[string]any               // more fields of the creation
 	uncreatable string                       // why the object cannot be created, if it cannot
@@ -35,6 +37,14 @@ type want struct {
 // object, or a key of its config ("config.source").
 type fixed struct {
 	arg, field, value string
+	prefix            bool // value is a prefix of the field, as a short fingerprint
+}
+
+func (f fixed) differs(have string) bool {
+	if f.prefix {
+		return !strings.HasPrefix(have, f.value)
+	}
+	return have != f.value
 }
 
 // current is the part of an object that the operations compare.
@@ -42,6 +52,8 @@ type current struct {
 	Description string                       `json:"description"`
 	Config      map[string]string            `json:"config"`
 	Devices     map[string]map[string]string `json:"devices"`
+	Profiles    []string                     `json:"profiles"`
+	StatusCode  api.StatusCode               `json:"status_code"`
 	raw         map[string]any
 }
 
@@ -102,7 +114,7 @@ func (s *session) reconcile(ctx context.Context, w want, write bool) (sdk.Plan[o
 		return p, nil
 	}
 	for _, f := range w.fixed {
-		if f.value != "" && c.field(f.field) != f.value {
+		if f.value != "" && f.differs(c.field(f.field)) {
 			return sdk.Plan[objectOut]{}, sdk.Errorf("precondition", "%s: %s is %q, not %q, and only its creation sets it: delete it first to make it anew", title, f.arg, c.field(f.field), f.value)
 		}
 	}
@@ -146,8 +158,11 @@ func (w want) creation(owner string) map[string]any {
 	if w.devices != nil {
 		body["devices"] = w.devices
 	}
+	if w.profiles != nil {
+		body["profiles"] = w.profiles
+	}
 	for _, f := range w.fixed {
-		if f.value == "" {
+		if f.value == "" || f.prefix {
 			continue
 		}
 		if k, ok := strings.CutPrefix(f.field, "config."); ok {
@@ -174,13 +189,24 @@ func (w want) update(c current, owner string) (map[string]any, string) {
 		fmt.Fprintf(&diff, "- description: %s\n+ description: %s\n", c.Description, description)
 	}
 	keep := func(k string) bool {
-		if !w.exact || k == owner || strings.HasPrefix(k, "volatile.") {
+		if !w.exact || k == owner || strings.HasPrefix(k, "volatile.") || strings.HasPrefix(k, "image.") {
 			return true
 		}
 		return slices.ContainsFunc(w.fixed, func(f fixed) bool { return f.field == "config."+k })
 	}
 	config := merge(c.Config, w.config, keep, "config.", func(v string) string { return v }, &diff)
 	body := map[string]any{"description": description, "config": config}
+	for _, f := range w.carry {
+		if v, ok := c.raw[f]; ok {
+			body[f] = v
+		}
+	}
+	if w.profiles != nil {
+		body["profiles"] = w.profiles
+		if have := strings.Join(c.Profiles, ", "); have != strings.Join(w.profiles, ", ") {
+			fmt.Fprintf(&diff, "- profiles: %s\n+ profiles: %s\n", have, strings.Join(w.profiles, ", "))
+		}
+	}
 	if w.devices != nil {
 		body["devices"] = merge(c.Devices, w.devices, func(string) bool { return !w.exact }, "devices.", device, &diff)
 	}
@@ -232,6 +258,8 @@ func creationDiff(body map[string]any) string {
 			for _, kk := range slices.Sorted(maps.Keys(v)) {
 				fmt.Fprintf(&diff, "+ %s.%s: %s\n", k, kk, v[kk])
 			}
+		case []string:
+			fmt.Fprintf(&diff, "+ %s: %s\n", k, strings.Join(v, ", "))
 		case map[string]map[string]string:
 			for _, kk := range slices.Sorted(maps.Keys(v)) {
 				fmt.Fprintf(&diff, "+ %s.%s: %s\n", k, kk, device(v[kk]))

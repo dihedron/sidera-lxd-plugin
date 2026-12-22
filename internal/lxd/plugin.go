@@ -30,6 +30,7 @@ func Plugin() *sdk.Plugin {
 				object[storagePoolIn]("storage_pool", "Keep a storage pool as the play says, or absent"),
 				object[storageVolumeIn]("storage_volume", "Keep a custom storage volume as the play says, or absent"),
 				object[profileIn]("profile", "Keep a profile as the play says, or absent"),
+				instanceOp(),
 			},
 		}},
 	}
