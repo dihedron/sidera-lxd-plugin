@@ -14,7 +14,7 @@ import (
 	"github.com/dihedron/sidereal/pkg/sdk"
 )
 
-// want is what a play asks of one object: a project, network, storage pool,
+// want is what a course asks of one object: a project, network, storage pool,
 // storage volume or profile. Every kind is read with GET, created with POST,
 // changed with PUT and deleted with DELETE.
 type want struct {
@@ -141,7 +141,7 @@ func (s *session) owns(title string, c current) error {
 	if s.owner == "" || c.Config[s.owner] == "yes" {
 		return nil
 	}
-	return sdk.Errorf("precondition", "%s lacks %s=yes: the play does not own it, so it neither changes nor deletes it", title, s.owner)
+	return sdk.Errorf("precondition", "%s lacks %s=yes: the course does not own it, so it neither changes nor deletes it", title, s.owner)
 }
 
 // creation is the body of the POST that makes the object.
@@ -178,7 +178,7 @@ func (w want) creation(owner string) map[string]any {
 }
 
 // update is the body of the PUT that gives the object what w asks, and the
-// difference, empty if there is none. Without exact, keys the play does not
+// difference, empty if there is none. Without exact, keys the course does not
 // give stay as they are; with it, they go, except the owner key, the keys
 // that only the creation sets and LXD's own (volatile.*).
 func (w want) update(c current, owner string) (map[string]any, string) {

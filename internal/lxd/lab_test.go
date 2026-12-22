@@ -3,12 +3,16 @@
 package lxd
 
 import (
+	"bytes"
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,6 +22,7 @@ import (
 
 	"github.com/dihedron/sidereal/pkg/sdk"
 	"github.com/dihedron/sidereal/pkg/sdk/sdktest"
+	"golang.org/x/crypto/ssh"
 )
 
 // labProject is the only project the lab tests make, use and remove.
@@ -174,7 +179,7 @@ func TestLabObjects(t *testing.T) {
 		sdktest.Idempotent(t, Plugin(), sdktest.Shell{}, fmt.Sprintf(call, lx))
 	}
 
-	// What the play does not own is neither changed nor deleted.
+	// What the course does not own is neither changed nor deleted.
 	lxc(t, "profile", "create", "theirs", "--project", labProject)
 	t.Cleanup(func() { _ = exec.Command("lxc", "profile", "delete", "theirs", "--project", labProject).Run() })
 	s, err := connect(t.Context(), connectIn{Project: labProject, Owner: "user.sidereal-plugin-test"})
@@ -183,7 +188,7 @@ func TestLabObjects(t *testing.T) {
 	}
 	defer func() { _ = disconnect(context.Background(), s) }()
 	if _, err := s.reconcile(t.Context(), profileIn{Name: "theirs", State: "absent"}.want(), true); err == nil || !strings.Contains(err.Error(), "lacks user.sidereal-plugin-test=yes") {
-		t.Errorf("deleting a profile the play does not own: %v", err)
+		t.Errorf("deleting a profile the course does not own: %v", err)
 	}
 }
 
@@ -309,5 +314,98 @@ func TestLabInside(t *testing.T) {
 	out, err = execute(ctx, s, execIn{Instance: "vm1", Argv: []string{"cat", "/etc/hostname"}, MaxOutput: 1 << 20}, sdk.Plan[execOut]{})
 	if err != nil || out.RC != 0 || out.Stdout != "vm1\n" {
 		t.Errorf("exec in the VM: %+v, %v", out, err)
+	}
+}
+
+// TestLabFleet lists a container with sshd through the fleet source, then
+// logs in over SSH accepting only the host keys the source read through
+// LXD: no known_hosts, no trust on first use.
+func TestLabFleet(t *testing.T) {
+	labSetup(t)
+	const pool, network = "sidereal-plugin-test", "sptest-net"
+	t.Cleanup(func() {
+		for _, args := range [][]string{
+			{"delete", "-f", "fc1", "--project", labProject},
+			{"storage", "delete", pool},
+			{"network", "delete", network},
+		} {
+			_ = exec.Command("lxc", args...).Run()
+		}
+	})
+	lxc(t, "storage", "create", pool, "dir")
+	lxc(t, "network", "create", network, "ipv4.address=10.245.0.1/24", "ipv4.nat=true", "ipv6.address=none")
+	lxc(t, "launch", "images:alpine/3.23", "fc1", "--project", labProject, "--storage", pool, "--network", network,
+		"-c", "user.sidereal-plugin-test=yes", "-c", "user.sidereal.user=deploy", "-c", "user.sidereal.groups=lab")
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := ssh.NewSignerFromKey(priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authorized, err := ssh.NewPublicKey(pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := fleetIn{Project: labProject, Select: "user.sidereal-plugin-test", HostKeys: true}
+	var f *sdk.Fleet
+	for deadline := time.Now().Add(time.Minute); ; time.Sleep(2 * time.Second) {
+		if f, err = list(t.Context(), in); err == nil || time.Now().After(deadline) {
+			break
+		}
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Hosts) != 1 || f.Hosts[0].HostKeys != "" {
+		t.Fatalf("before sshd: %+v", f.Hosts)
+	}
+	lxc(t, "exec", "fc1", "--project", labProject, "--", "sh", "-ec", `apk add -q --no-cache openssh
+ssh-keygen -A
+adduser -D deploy
+echo 'deploy:*' | chpasswd -e
+install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+echo '`+strings.TrimSpace(string(ssh.MarshalAuthorizedKey(authorized)))+`' > /home/deploy/.ssh/authorized_keys
+chown deploy:deploy /home/deploy/.ssh/authorized_keys
+/usr/sbin/sshd`)
+	if f, err = list(t.Context(), in); err != nil {
+		t.Fatal(err)
+	}
+	h := f.Hosts[0]
+	t.Logf("%+v", h)
+	if h.Name != "fc1" || h.User != "deploy" || !strings.HasPrefix(h.Address, "10.245.0.") || strings.Join(h.Groups, ",") != "lab,default,container" || h.Vars["lxd_os"] != "Alpine" {
+		t.Errorf("host %+v", h)
+	}
+	var keys []ssh.PublicKey
+	for _, line := range strings.Split(h.HostKeys, "\n") {
+		k, _, _, _, err := ssh.ParseAuthorizedKey([]byte(line))
+		if err != nil {
+			t.Fatalf("host key %q: %v", line, err)
+		}
+		keys = append(keys, k)
+	}
+	if len(keys) < 2 {
+		t.Fatalf("keys %q", h.HostKeys)
+	}
+	only := func(_ string, _ net.Addr, key ssh.PublicKey) error {
+		for _, k := range keys {
+			if bytes.Equal(k.Marshal(), key.Marshal()) {
+				return nil
+			}
+		}
+		return fmt.Errorf("not a key the fleet source read: %s", ssh.FingerprintSHA256(key))
+	}
+	c, err := ssh.Dial("tcp", net.JoinHostPort(h.Address, "22"), &ssh.ClientConfig{User: h.User, Auth: []ssh.AuthMethod{ssh.PublicKeys(signer)}, HostKeyCallback: only, Timeout: 10 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.Close() }()
+	sess, err := c.NewSession()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := sess.Output("id -un"); err != nil || strings.TrimSpace(string(out)) != "deploy" {
+		t.Errorf("ssh: %q %v", out, err)
 	}
 }

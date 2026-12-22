@@ -10,7 +10,7 @@ import (
 	"github.com/dihedron/sidereal/pkg/sdk"
 )
 
-// sockets are where LXD listens when the play names no socket: the snap's,
+// sockets are where LXD listens when the course names no socket: the snap's,
 // then a package's. The plugin starts with an empty environment, so LXD_DIR
 // and LXD_SOCKET are not read.
 var sockets = []string{"/var/snap/lxd/common/lxd/unix.socket", "/var/lib/lxd/unix.socket"}
@@ -68,7 +68,7 @@ func connect(ctx context.Context, in connectIn) (*session, error) {
 	return &session{c: c.UseProject(in.Project), project: in.Project, owner: in.Owner, where: where}, nil
 }
 
-// remote connects over HTTPS, trusting the server certificate the play gave
+// remote connects over HTTPS, trusting the server certificate the course gave
 // and nothing else: no system CA, no trust on first use.
 func remote(ctx context.Context, in connectIn) (lxdclient.InstanceServer, error) {
 	if !strings.HasPrefix(in.URL, "https://") {

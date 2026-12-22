@@ -28,11 +28,11 @@ type instanceIn struct {
 	Description *string                      `sidereal:"description" doc:"the description; unset keeps the one there is"`
 	Config      map[string]string            `sidereal:"config" doc:"config keys to set; the others stay as they are unless exact"`
 	Devices     map[string]map[string]string `sidereal:"devices" doc:"devices of the instance itself (not of its profiles) to set, each whole"`
-	Exact       bool                         `sidereal:"exact" doc:"remove the config keys and devices the play does not give, except the owner key and LXD's volatile.* and image.*"`
+	Exact       bool                         `sidereal:"exact" doc:"remove the config keys and devices the course does not give, except the owner key and LXD's volatile.* and image.*"`
 	WaitAgent   bool                         `sidereal:"wait_agent" doc:"once running, wait until the instance answers: for a virtual machine, until lxd-agent is up, so that exec and files work"`
 }
 
-// remotes are the image servers a play may name by a prefix, as lxc does.
+// remotes are the image servers a course may name by a prefix, as lxc does.
 var remotes = map[string]string{
 	"images":       "https://images.lxd.canonical.com",
 	"ubuntu":       "https://cloud-images.ubuntu.com/releases",
@@ -80,7 +80,7 @@ func (in instanceIn) want() want {
 	return w
 }
 
-// instance keeps an instance as the play says: the object, then whether it
+// instance keeps an instance as the course says: the object, then whether it
 // runs.
 // instanceOut is an instance and, when it runs, its addresses.
 type instanceOut struct {
@@ -259,7 +259,7 @@ func (s *session) answering(ctx context.Context, path string) (bool, error) {
 }
 
 func instanceOp() sdk.Operation {
-	return keep("instance", "Keep an instance as the play says: running, stopped or absent", func(ctx context.Context, s *session, in instanceIn, write bool) (sdk.Plan[instanceOut], error) {
+	return keep("instance", "Keep an instance as the course says: running, stopped or absent", func(ctx context.Context, s *session, in instanceIn, write bool) (sdk.Plan[instanceOut], error) {
 		return s.instance(ctx, in, write)
 	})
 }

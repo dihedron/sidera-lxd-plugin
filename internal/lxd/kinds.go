@@ -13,7 +13,7 @@ import (
 type projectIn struct {
 	Name        string            `sidereal:"name,required"`
 	State       string            `sidereal:"state,enum=present|absent,default=present" doc:"present or absent"`
-	Exact       bool              `sidereal:"exact" doc:"remove the config keys the play does not give, except the owner key and LXD's volatile.*"`
+	Exact       bool              `sidereal:"exact" doc:"remove the config keys the course does not give, except the owner key and LXD's volatile.*"`
 	Description *string           `sidereal:"description" doc:"the description; unset keeps the one there is"`
 	Config      map[string]string `sidereal:"config" doc:"config keys to set; the others stay as they are unless exact"`
 	Features    map[string]bool   `sidereal:"features" doc:"the features of the project, such as {\"images\": False}: only its creation sets them"`
@@ -22,7 +22,7 @@ type projectIn struct {
 type networkIn struct {
 	Name        string            `sidereal:"name,required"`
 	State       string            `sidereal:"state,enum=present|absent,default=present" doc:"present or absent"`
-	Exact       bool              `sidereal:"exact" doc:"remove the config keys the play does not give, except the owner key and LXD's volatile.*"`
+	Exact       bool              `sidereal:"exact" doc:"remove the config keys the course does not give, except the owner key and LXD's volatile.*"`
 	Description *string           `sidereal:"description" doc:"the description; unset keeps the one there is"`
 	Config      map[string]string `sidereal:"config" doc:"config keys to set; the others stay as they are unless exact"`
 	Type        string            `sidereal:"type" doc:"bridge, macvlan, sriov, ovn or physical; only the creation sets it (LXD's default: bridge)"`
@@ -31,7 +31,7 @@ type networkIn struct {
 type storagePoolIn struct {
 	Name        string            `sidereal:"name,required"`
 	State       string            `sidereal:"state,enum=present|absent,default=present" doc:"present or absent"`
-	Exact       bool              `sidereal:"exact" doc:"remove the config keys the play does not give, except the owner key and LXD's volatile.*"`
+	Exact       bool              `sidereal:"exact" doc:"remove the config keys the course does not give, except the owner key and LXD's volatile.*"`
 	Description *string           `sidereal:"description" doc:"the description; unset keeps the one there is"`
 	Config      map[string]string `sidereal:"config" doc:"config keys to set; the others stay as they are unless exact"`
 	Driver      string            `sidereal:"driver" doc:"dir, zfs, btrfs, lvm, ceph...; needed to create the pool, and only the creation sets it"`
@@ -42,7 +42,7 @@ type storageVolumeIn struct {
 	Pool        string            `sidereal:"pool,required" doc:"the storage pool"`
 	Name        string            `sidereal:"name,required"`
 	State       string            `sidereal:"state,enum=present|absent,default=present" doc:"present or absent"`
-	Exact       bool              `sidereal:"exact" doc:"remove the config keys the play does not give, except the owner key and LXD's volatile.*"`
+	Exact       bool              `sidereal:"exact" doc:"remove the config keys the course does not give, except the owner key and LXD's volatile.*"`
 	Description *string           `sidereal:"description" doc:"the description; unset keeps the one there is"`
 	Config      map[string]string `sidereal:"config" doc:"config keys to set; the others stay as they are unless exact"`
 	ContentType string            `sidereal:"content_type,enum=filesystem|block,default=filesystem" doc:"filesystem or block; only the creation sets it"`
@@ -52,7 +52,7 @@ type storageVolumeIn struct {
 type profileIn struct {
 	Name        string                       `sidereal:"name,required"`
 	State       string                       `sidereal:"state,enum=present|absent,default=present" doc:"present or absent"`
-	Exact       bool                         `sidereal:"exact" doc:"remove the config keys and devices the play does not give, except the owner key and LXD's volatile.*"`
+	Exact       bool                         `sidereal:"exact" doc:"remove the config keys and devices the course does not give, except the owner key and LXD's volatile.*"`
 	Description *string                      `sidereal:"description" doc:"the description; unset keeps the one there is"`
 	Config      map[string]string            `sidereal:"config" doc:"config keys to set; the others stay as they are unless exact"`
 	Devices     map[string]map[string]string `sidereal:"devices" doc:"devices to set, each whole, such as {\"root\": {\"type\": \"disk\", \"path\": \"/\", \"pool\": \"default\"}}"`
@@ -101,7 +101,7 @@ func (in profileIn) want() want {
 	return want{kind: "profile", collection: "/1.0/profiles", name: in.Name, present: in.State != "absent", exact: in.Exact, description: in.Description, config: in.Config, devices: devices}
 }
 
-// object is the operation that keeps one kind of object as the play says.
+// object is the operation that keeps one kind of object as the course says.
 func object[In interface{ want() want }](name, doc string) sdk.Operation {
 	return keep(name, doc, func(ctx context.Context, s *session, in In, write bool) (sdk.Plan[objectOut], error) {
 		return s.reconcile(ctx, in.want(), write)

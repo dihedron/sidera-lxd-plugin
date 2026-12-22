@@ -76,7 +76,7 @@ func TestInstanceRefusals(t *testing.T) {
 		t.Errorf("same image: %+v, %v", p, err)
 	}
 	if f.look("/1.0/instances/theirs")["status_code"] != float64(103) {
-		t.Error("stopped what the play does not own")
+		t.Error("stopped what the course does not own")
 	}
 }
 

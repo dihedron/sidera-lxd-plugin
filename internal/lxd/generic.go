@@ -21,7 +21,7 @@ type genericIn struct {
 	State string `sidereal:"state,enum=present|absent,default=present" doc:"present or absent"`
 }
 
-// body reads the JSON object a play gives.
+// body reads the JSON object a course gives.
 func body(text string) (map[string]any, error) {
 	b := map[string]any{}
 	if strings.TrimSpace(text) == "" {

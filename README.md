@@ -123,7 +123,31 @@ Inside instances, through LXD rather than SSH (for a virtual machine, `lxd-agent
 
 `lxd.info` reads a project, network, storage pool, storage volume (with `pool`), profile or instance; `lxd.query` reads any path of the API with GET, in the endpoint's project unless the path names one. An object that is not there gives `exists = False`, not an error. `sidereal operation show lxd.info` lists the arguments; the specification has complete plays.
 
-`make lab` runs the operations against the LXD of this machine, in a project of their own, `sidereal-plugin-test`, with a storage pool of that name, a bridge `sptest0` without addresses, an Alpine container (downloaded) and an Alpine virtual machine (when the machine has the image), all removed afterwards: on the Unix socket, and over HTTPS when LXD listens on it (`lxc config set core.https_address 127.0.0.1:8443`), with a client certificate trusted for that project only and removed at the end.
+### Fleet source
+
+The plugin also lists the instances of a project as hosts of sidereal's fleet. It needs sidereal 0.2.0 or later, for the host keys. In `sidereal.yaml`:
+
+```yaml
+fleet: [plugin:lxd]
+sources:
+  lxd:
+    project: sidereal-lab
+    select: user.sidereal-lab   # only the instances where this key is "yes"
+    user: deploy
+    become: sudo
+```
+
+`sidereal fleet show` then lists them. The settings take `socket`, `url`, `client_cert`, `client_key` and `server_cert` as `lxd.connect` does, `status` (default `[Running]`), and `host_keys` (default `true`). Each instance becomes a host:
+
+- **Address:** its first global IPv4 address, or `user.sidereal.address`. A listed instance with neither fails the listing: it is still starting.
+- **Login:** `user.sidereal.port`, `user.sidereal.user` and `user.sidereal.become` override the settings.
+- **Groups:** those in `user.sidereal.groups` (comma-separated), then its profiles, then `container` or `virtual-machine`. A group of the same name in `fleet.star` fails the fleet build.
+- **Variables:** `user.sidereal.var.NAME` gives `NAME`; the plugin adds `lxd_project`, `lxd_type`, `lxd_architecture`, `lxd_os` and `lxd_release`.
+- **Host keys:** `/etc/ssh/ssh_host_*_key.pub` of a running instance, read through LXD (through the agent in a virtual machine), DSA keys left out. SSH then accepts only those keys, with no `known_hosts` and no trust on first use. An instance without them, or a VM without an agent, is checked against `known_hosts`.
+
+The `user.sidereal.*` keys are instance config, which anyone with access to LXD can read and change: put no secret in them.
+
+`make lab` runs the operations against the LXD of this machine, in a project of their own, `sidereal-plugin-test`, with a storage pool of that name, a bridge `sptest0` without addresses, an Alpine container (downloaded) and an Alpine virtual machine (when the machine has the image), and for the fleet source an Alpine container with `sshd` on a NAT bridge `sptest-net` (`10.245.0.0/24`), all removed afterwards: on the Unix socket, and over HTTPS when LXD listens on it (`lxc config set core.https_address 127.0.0.1:8443`), with a client certificate trusted for that project only and removed at the end.
 
 ## Build
 
