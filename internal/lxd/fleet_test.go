@@ -22,6 +22,7 @@ func fleetFake() *fake {
 	for name, content := range map[string]string{
 		"ssh_host_ed25519_key.pub": "ssh-ed25519 AAAAed c1\n",
 		"ssh_host_rsa_key.pub":     "ssh-rsa AAAArsa c1\n",
+		"ssh_host_dsa_key.pub":     "ssh-dss AAAAdss c1\n",
 		"ssh_host_ed25519_key":     "PRIVATE",
 		"moduli":                   "x",
 	} {

@@ -192,7 +192,11 @@ func (s *session) hostKeys(ctx context.Context, inst api.Instance) (string, erro
 		if file.truncated {
 			return "", sdk.Errorf("precondition", "instance %s: %s/%s is longer than %d bytes: not a public key", inst.Name, sshDir, e, maxKeyFile)
 		}
-		keys = append(keys, strings.TrimSpace(string(file.content)))
+		key := strings.TrimSpace(string(file.content))
+		if strings.HasPrefix(key, "ssh-dss ") {
+			continue // DSA: OpenSSH no longer offers it, and sidereal does not parse it
+		}
+		keys = append(keys, key)
 	}
 	return strings.Join(keys, "\n"), nil
 }

@@ -143,7 +143,7 @@ sources:
 - **Login:** `user.sidereal.port`, `user.sidereal.user` and `user.sidereal.become` override the settings.
 - **Groups:** those in `user.sidereal.groups` (comma-separated), then its profiles, then `container` or `virtual-machine`. A group of the same name in `fleet.star` fails the fleet build.
 - **Variables:** `user.sidereal.var.NAME` gives `NAME`; the plugin adds `lxd_project`, `lxd_type`, `lxd_architecture`, `lxd_os` and `lxd_release`.
-- **Host keys:** `/etc/ssh/ssh_host_*_key.pub` of a running instance, read through LXD (through the agent in a virtual machine). SSH then accepts only those keys, with no `known_hosts` and no trust on first use. An instance without them, or a VM without an agent, is checked against `known_hosts`.
+- **Host keys:** `/etc/ssh/ssh_host_*_key.pub` of a running instance, read through LXD (through the agent in a virtual machine), DSA keys left out. SSH then accepts only those keys, with no `known_hosts` and no trust on first use. An instance without them, or a VM without an agent, is checked against `known_hosts`.
 
 The `user.sidereal.*` keys are instance config, which anyone with access to LXD can read and change: put no secret in them.
 
