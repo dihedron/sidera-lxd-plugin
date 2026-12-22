@@ -47,6 +47,11 @@ type fake struct {
 	execs []api.InstanceExecPost
 	// broken answers every request but /1.0 with an error.
 	broken bool
+	// beaten makes each change of state, then refuses it, as LXD does when
+	// boot.autostart made the same change first.
+	beaten bool
+	// refused refuses each change of state, and makes none.
+	refused bool
 }
 
 type fakeFile struct {
@@ -319,6 +324,10 @@ func (f *fake) state(path string, r *http.Request, ok func(any), fail func(int, 
 	}
 	var body struct{ Action string }
 	_ = json.NewDecoder(r.Body).Decode(&body)
+	if f.refused {
+		fail(http.StatusBadRequest, "refused")
+		return
+	}
 	switch body.Action {
 	case "start":
 		o["status_code"] = api.Running
@@ -329,6 +338,10 @@ func (f *fake) state(path string, r *http.Request, ok func(any), fail func(int, 
 		return
 	}
 	f.objects[path] = o
+	if f.beaten {
+		fail(http.StatusBadRequest, "The instance is already in that state")
+		return
+	}
 	ok(nil)
 }
 

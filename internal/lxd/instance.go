@@ -154,7 +154,7 @@ func (s *session) keepInstance(ctx context.Context, in instanceIn, write bool) (
 				return sdk.Plan[objectOut]{}, err
 			}
 			if write {
-				if err := s.write(ctx, http.MethodPut, path+"/state", map[string]any{"action": "stop", "force": true}, ""); err != nil {
+				if err := s.write(ctx, http.MethodPut, path+"/state", map[string]any{"action": "stop", "force": true}, ""); err != nil && !s.reached(ctx, path, false) {
 					return sdk.Plan[objectOut]{}, fmt.Errorf("stop %s: %w", title, err)
 				}
 			}
@@ -192,7 +192,7 @@ func (s *session) keepInstance(ctx context.Context, in instanceIn, write bool) (
 		p.Changed = true
 		p.Diff += "- status: " + status.String() + "\n+ status: " + show + "\n"
 		if write {
-			if err := s.write(ctx, http.MethodPut, path+"/state", map[string]any{"action": action, "timeout": 60}, ""); err != nil {
+			if err := s.write(ctx, http.MethodPut, path+"/state", map[string]any{"action": action, "timeout": 60}, ""); err != nil && !s.reached(ctx, path, in.State == "running") {
 				return p, fmt.Errorf("%s %s: %w", action, title, err)
 			}
 		}
@@ -207,6 +207,18 @@ func (s *session) keepInstance(ctx context.Context, in instanceIn, write bool) (
 	}
 	p.Out, err = s.get(ctx, path)
 	return p, err
+}
+
+// reached tells whether an instance is running (or stopped) after a change
+// of state failed: something else, such as boot.autostart when its host
+// starts, may have made the same change meanwhile, and LXD then refuses
+// ours ("The instance is already running").
+func (s *session) reached(ctx context.Context, path string, running bool) bool {
+	c, err := s.current(ctx, path)
+	if err != nil || c == nil {
+		return false
+	}
+	return (c.StatusCode == api.Running || c.StatusCode == api.Ready) == running
 }
 
 // current reads an instance, nil if there is none.
