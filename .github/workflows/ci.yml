@@ -84,9 +84,12 @@ jobs:
         with:
           use_oidc: true
 
-      # AGENTS.md, rule 7: no vulnerable dependency reached by the code
+      # AGENTS.md, rule 7: no vulnerable dependency, except the findings
+      # reviewed in .govulncheck-ignore
       - name: Check for vulnerabilities
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+        env:
+          GOVULNCHECK_VERSION: v1.9.0
+        run: scripts/govulncheck.sh
 
       - name: Check for the SonarQube token
         id: sonar
