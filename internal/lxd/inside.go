@@ -109,6 +109,12 @@ type execOut struct {
 	Truncated bool   `sidereal:"truncated" doc:"stdout or stderr was longer than max_output"`
 }
 
+// execQuery runs a command that only looks: its plan changes nothing.
+func execQuery(ctx sdk.Ctx, s *session, in execIn) (sdk.Plan[execOut], error) {
+	out, err := execute(ctx, s, in, sdk.Plan[execOut]{})
+	return sdk.Plan[execOut]{Out: out}, err
+}
+
 func execute(ctx sdk.Ctx, s *session, in execIn, _ sdk.Plan[execOut]) (execOut, error) {
 	if len(in.Argv) == 0 || in.MaxOutput < 0 {
 		return execOut{}, sdk.Errorf("invalid_argument", "argv: give the command to run; max_output: not negative")
@@ -340,6 +346,12 @@ func insideOps() []sdk.Operation {
 		}),
 		sdk.APIOp[*session, restoreIn, doneOut]{Name: "restore", Doc: "Return an instance to a snapshot", Apply: restore},
 		sdk.APIOp[*session, execIn, execOut]{Name: "exec", Doc: "Run a command in an instance through LXD, not SSH, and give its status and output", Apply: execute},
+		sdk.APIOp[*session, execIn, execOut]{
+			Name: "exec_query", Doc: "Run a command that only looks, such as cloud-init status, in an instance through LXD; it never counts as a change", Idempotent: true,
+			Check: execQuery,
+			// never called: Check finds no change
+			Apply: execute,
+		},
 		keep("file_put", "Write a file in an instance, if its content, mode or owner differ", func(ctx context.Context, s *session, in filePutIn, write bool) (sdk.Plan[fileOut], error) {
 			return s.filePut(ctx, in, write)
 		}),
