@@ -6,7 +6,7 @@ The design is in sidereal's repository: [sidereal-lxd-plugin.md](https://github.
 
 ## Status
 
-Not released. The plugin connects to LXD, on its Unix socket or over HTTPS with a pinned server certificate (`lxd.connect`), reads objects (`lxd.info`, `lxd.query`), and keeps projects, networks, storage pools, storage volumes, profiles and instances as a play says (steps 1 to 3 of the plan). Snapshots, `exec` and files come with the next step.
+Not released. The plugin connects to LXD, on its Unix socket or over HTTPS with a pinned server certificate (`lxd.connect`), reads objects (`lxd.info`, `lxd.query`), keeps projects, networks, storage pools, storage volumes, profiles, instances and snapshots as a play says, and runs commands and copies files inside instances through LXD (steps 1 to 4 of the plan).
 
 ## Install
 
@@ -73,6 +73,29 @@ Instances, containers or virtual machines, are `running` (the default), `stopped
 - With `owner`, every object the plugin creates gets that config key set to `yes`. An object without it is read, but never changed or deleted.
 - Every change carries the ETag of what was read. If someone else changed the object in the meantime, the operation fails with `concurrent_modification`.
 - Check mode shows the difference as a diff.
+
+Inside instances, through LXD rather than SSH (for a virtual machine, `lxd-agent` must be up: `wait_agent = True`):
+
+```python
+    lxd.snapshot(lx, instance = "web-01", name = "clean")
+    lxd.file_put(lx, instance = "web-01", path = "/etc/motd", data = "managed\n", mode = "0644")
+    lxd.file_put(lx, instance = "web-01", path = "/root/token", secret_data = secret("env:TOKEN"), mode = "0600")
+    r = lxd.exec(lx, instance = "web-01", argv = ["sh", "-c", "apk add curl"], secret_env = {"T": secret("env:TOKEN")})
+    key = lxd.file_get(lx, instance = "web-01", path = "/etc/ssh/ssh_host_ed25519_key.pub").out.content
+    lxd.restore(lx, instance = "web-01", snapshot = "clean")
+```
+
+- `lxd.exec` runs without a terminal and gives `rc`, `stdout` and `stderr`, each kept up to `max_output` bytes. A non-zero `rc` is not an error. Use `secret_env` for secrets: the engine redacts them in events and results.
+- `lxd.file_put` writes only when the content, mode or owner differ. With `secret_data`, no diff shows the content.
+- `lxd.file_get` fails on a file longer than `max_bytes`.
+- `lxd.restore` and `lxd.exec` always count as changes.
+
+`lxd.object` keeps any other object of the API that is created with POST, changed with PATCH and deleted with DELETE, such as network ACLs, forwards or zones. Only the fields of `body` (JSON) are compared:
+
+```python
+    lxd.object(lx, path = "network-acls", name = "web",
+               body = json.encode({"egress": [{"action": "allow", "state": "enabled"}]}))
+```
 
 `lxd.info` reads a project, network, storage pool, storage volume (with `pool`), profile or instance; `lxd.query` reads any path of the API with GET, in the endpoint's project unless the path names one. An object that is not there gives `exists = False`, not an error. `sidereal operation show lxd.info` lists the arguments; the specification shows the operations still to come, with complete plays.
 

@@ -235,3 +235,79 @@ func TestLabInstance(t *testing.T) {
 		t.Logf("%s: %s", strings.SplitN(call, ",", 3)[1], time.Since(start).Round(time.Second))
 	}
 }
+
+// TestLabInside covers snapshots, restore, exec, files and lxd.object on a
+// container, and exec through the agent of a virtual machine when the
+// machine has an Alpine image for one.
+func TestLabInside(t *testing.T) {
+	labSetup(t)
+	const pool = "sidereal-plugin-test"
+	vm := ""
+	for _, line := range strings.Split(lxc(t, "image", "list", "--project", "default", "-f", "csv", "-c", "ftd"), "\n") {
+		if f := strings.Split(line, ","); len(f) == 3 && f[1] == "VIRTUAL-MACHINE" && strings.HasPrefix(f[2], "Alpine") {
+			vm = f[0]
+		}
+	}
+	t.Cleanup(func() {
+		for _, args := range [][]string{
+			{"delete", "-f", "c1", "--project", labProject},
+			{"delete", "-f", "vm1", "--project", labProject},
+			{"network", "acl", "delete", "sptest-acl"},
+			{"profile", "delete", "sptest", "--project", labProject},
+			{"storage", "delete", pool},
+		} {
+			_ = exec.Command("lxc", args...).Run()
+		}
+	})
+	t.Setenv("LXD_PLUGIN_TEST_TOKEN", "s3cret")
+	lx := `lxd.connect(project = "` + labProject + `", owner = "user.sidereal-plugin-test")`
+	for _, call := range []string{
+		`lxd.storage_pool(%[1]s, name = "` + pool + `", driver = "dir")`,
+		`lxd.profile(%[1]s, name = "sptest", devices = {"root": {"type": "disk", "path": "/", "pool": "` + pool + `", "size": "4GiB"}})`,
+		`lxd.instance(%[1]s, name = "c1", image = "images:alpine/3.23", profiles = ["sptest"], wait_agent = True)`,
+		`lxd.snapshot(%[1]s, instance = "c1", name = "clean")`,
+		`lxd.file_put(%[1]s, instance = "c1", path = "/etc/motd", data = "hello\n", mode = "0600")`,
+		`lxd.file_put(%[1]s, instance = "c1", path = "/root/token", secret_data = secret("env:LXD_PLUGIN_TEST_TOKEN"))`,
+		`lxd.object(%[1]s, path = "network-acls", name = "sptest-acl", body = json.encode({"description": "lab", "egress": [{"action": "allow", "state": "enabled"}]}))`,
+		`lxd.object(%[1]s, path = "network-acls", name = "sptest-acl", body = json.encode({"description": "lab, changed"}))`,
+		`lxd.object(%[1]s, path = "network-acls", name = "sptest-acl", state = "absent")`,
+	} {
+		sdktest.Idempotent(t, Plugin(), sdktest.Shell{}, fmt.Sprintf(call, lx))
+	}
+
+	s, err := connect(t.Context(), connectIn{Project: labProject, Owner: "user.sidereal-plugin-test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = disconnect(context.Background(), s) }()
+	ctx := sdk.Ctx{Context: t.Context()}
+	got, err := fileGet(ctx, s, fileGetIn{Instance: "c1", Path: "/etc/motd", MaxBytes: 1 << 20})
+	if err != nil || got.Content != "hello\n" || got.Mode != "0600" {
+		t.Errorf("file_get: %+v, %v", got, err)
+	}
+	out, err := execute(ctx, s, execIn{Instance: "c1", Argv: []string{"sh", "-c", `cat /root/token; echo "$T" >&2; exit 4`},
+		SecretEnv: map[string]sdk.Secret{"T": sdk.Secret("env-secret")}, MaxOutput: 1 << 20}, sdk.Plan[execOut]{})
+	if err != nil || out.RC != 4 || out.Stdout != "s3cret" || out.Stderr != "env-secret\n" {
+		t.Errorf("exec: %+v, %v", out, err)
+	}
+	if logs := lxc(t, "query", "/1.0/instances/c1/logs/exec-output?project="+labProject); strings.Contains(logs, "exec_") {
+		t.Errorf("logs of exec left: %s", logs)
+	}
+	if _, err := restore(ctx, s, restoreIn{Instance: "c1", Snapshot: "clean"}, sdk.Plan[doneOut]{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fileGet(ctx, s, fileGetIn{Instance: "c1", Path: "/root/token", MaxBytes: 100}); kind(err) != "not_found" {
+		t.Errorf("after restore: %v", err)
+	}
+	sdktest.Idempotent(t, Plugin(), sdktest.Shell{}, fmt.Sprintf(`lxd.snapshot(%s, instance = "c1", name = "clean", state = "absent")`, lx))
+
+	if vm == "" {
+		t.Log("no Alpine image for virtual machines here: the container only")
+		return
+	}
+	sdktest.Idempotent(t, Plugin(), sdktest.Shell{}, fmt.Sprintf(`lxd.instance(%s, name = "vm1", type = "virtual-machine", image = %q, profiles = ["sptest"], config = {"security.secureboot": "false", "limits.memory": "1GiB"}, wait_agent = True)`, lx, vm))
+	out, err = execute(ctx, s, execIn{Instance: "vm1", Argv: []string{"cat", "/etc/hostname"}, MaxOutput: 1 << 20}, sdk.Plan[execOut]{})
+	if err != nil || out.RC != 0 || out.Stdout != "vm1\n" {
+		t.Errorf("exec in the VM: %+v, %v", out, err)
+	}
+}

@@ -1,0 +1,186 @@
+package lxd
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/dihedron/sidereal/pkg/sdk"
+	"github.com/dihedron/sidereal/pkg/sdk/sdktest"
+)
+
+func insideFake() *fake {
+	f := newFake()
+	f.objects["/1.0/instances/c"] = map[string]any{"name": "c", "type": "container", "status_code": 103, "config": map[string]string{"user.owner": "yes"}}
+	f.objects["/1.0/instances/theirs"] = map[string]any{"name": "theirs", "type": "container", "status_code": 103, "config": map[string]string{}}
+	return f
+}
+
+func TestInsideIdempotent(t *testing.T) {
+	t.Setenv("LXD_PLUGIN_TEST_TOKEN", "s3cret")
+	f := insideFake()
+	lx := fmt.Sprintf("lxd.connect(socket = %q, project = \"lab\", owner = \"user.owner\")", f.unix(t))
+	for _, call := range []string{
+		`lxd.snapshot(%s, instance = "c", name = "clean")`,
+		`lxd.snapshot(%s, instance = "c", name = "clean", state = "absent")`,
+		`lxd.file_put(%s, instance = "c", path = "/etc/motd", data = "hello\n")`,
+		`lxd.file_put(%s, instance = "c", path = "/etc/motd", data = "hello\n", mode = "0600", uid = 1000)`,
+		`lxd.file_put(%s, instance = "c", path = "/etc/motd", data = "bye\n", mode = "0600", uid = 1000)`,
+		`lxd.file_put(%s, instance = "c", path = "/root/token", secret_data = secret("env:LXD_PLUGIN_TEST_TOKEN"))`,
+		`lxd.object(%s, path = "network-acls", name = "web", body = json.encode({"description": "web", "config": {"user.x": "1"}, "egress": [{"action": "allow", "state": "enabled"}]}))`,
+		`lxd.object(%s, path = "network-acls", name = "web", body = json.encode({"config": {"user.x": "2"}}))`,
+		`lxd.object(%s, path = "network-acls", name = "web", body = json.encode({"description": "no config"}))`,
+		`lxd.object(%s, path = "network-acls", name = "web", state = "absent")`,
+	} {
+		sdktest.Idempotent(t, Plugin(), sdktest.Shell{}, fmt.Sprintf(call, lx))
+	}
+	if got := f.files["/1.0/instances/c:/etc/motd"]; got.content != "bye\n" || got.mode != 0o600 || got.uid != 1000 {
+		t.Errorf("motd: %+v", got)
+	}
+	if f.look("/1.0/network-acls/web") != nil {
+		t.Error("the ACL is still there")
+	}
+}
+
+func TestExec(t *testing.T) {
+	f := insideFake()
+	s := newSession(t, f, "user.owner")
+	ctx := sdk.Ctx{Context: t.Context()}
+	user := 1000
+	out, err := execute(ctx, s, execIn{Instance: "c", Argv: []string{"echo", "hi"}, Env: map[string]string{"A": "1"},
+		SecretEnv: map[string]sdk.Secret{"TOKEN": sdk.Secret("s3cret")}, User: &user, Cwd: "/tmp", MaxOutput: 1 << 20}, sdk.Plan[execOut]{})
+	if err != nil || out.RC != 0 || out.Stdout != "echo hi" || !strings.Contains(out.Stderr, "TOKEN:s3cret") || out.Truncated {
+		t.Errorf("%+v, %v", out, err)
+	}
+	if req := f.execs[0]; !req.RecordOutput || req.WaitForWS || req.Interactive || req.User != 1000 || req.Cwd != "/tmp" {
+		t.Errorf("request: %+v", req)
+	}
+	out, err = execute(ctx, s, execIn{Instance: "c", Argv: []string{"false", "with", "words"}, MaxOutput: 5}, sdk.Plan[execOut]{})
+	if err != nil || out.RC != 3 || out.Stdout != "false" || !out.Truncated {
+		t.Errorf("false: %+v, %v", out, err)
+	}
+	if len(f.logs) != 0 {
+		t.Errorf("logs left: %v", f.logs)
+	}
+	for _, c := range []struct {
+		in        execIn
+		kind, has string
+	}{
+		{execIn{Instance: "c"}, "invalid_argument", "argv"},
+		{execIn{Instance: "nosuch", Argv: []string{"x"}, SecretEnv: map[string]sdk.Secret{"T": sdk.Secret("s3cret")}}, "not_found", "nosuch"},
+		{execIn{Instance: "theirs", Argv: []string{"x"}}, "precondition", "lacks user.owner=yes"},
+		{execIn{Instance: "c", Argv: []string{"x"}, Group: new(-1)}, "invalid_argument", "not negative"},
+	} {
+		_, err := execute(ctx, s, c.in, sdk.Plan[execOut]{})
+		if kind(err) != c.kind || !strings.Contains(err.Error(), c.has) || strings.Contains(err.Error(), "s3cret") {
+			t.Errorf("%+v: %v", c.in, err)
+		}
+	}
+}
+
+func TestRestoreAndFiles(t *testing.T) {
+	f := insideFake()
+	f.objects["/1.0/instances/c/snapshots/clean"] = map[string]any{"name": "clean"}
+	f.files["/1.0/instances/c:/etc/hostname"] = fakeFile{content: "c\n", mode: 0o644}
+	s := newSession(t, f, "user.owner")
+	ctx := sdk.Ctx{Context: t.Context()}
+
+	if _, err := restore(ctx, s, restoreIn{Instance: "c", Snapshot: "clean"}, sdk.Plan[doneOut]{}); err != nil {
+		t.Error(err)
+	}
+	f.asked(t, "PUT /1.0/instances/c?project=lab")
+	if _, err := restore(ctx, s, restoreIn{Instance: "c", Snapshot: "nosuch"}, sdk.Plan[doneOut]{}); kind(err) != "not_found" {
+		t.Errorf("no snapshot: %v", err)
+	}
+	if _, err := restore(ctx, s, restoreIn{Instance: "theirs", Snapshot: "clean"}, sdk.Plan[doneOut]{}); kind(err) != "precondition" {
+		t.Errorf("not owned: %v", err)
+	}
+
+	got, err := fileGet(ctx, s, fileGetIn{Instance: "c", Path: "/etc/hostname", MaxBytes: 100})
+	if err != nil || got.Content != "c\n" || got.Mode != "0644" {
+		t.Errorf("file_get: %+v, %v", got, err)
+	}
+	for _, c := range []struct {
+		in   fileGetIn
+		kind string
+	}{
+		{fileGetIn{Instance: "c", Path: "/etc/hostname", MaxBytes: 1}, "precondition"},
+		{fileGetIn{Instance: "c", Path: "/nosuch", MaxBytes: 1}, "not_found"},
+		{fileGetIn{Instance: "c", Path: "etc/hostname", MaxBytes: 1}, "invalid_argument"},
+	} {
+		if _, err := fileGet(ctx, s, c.in); kind(err) != c.kind {
+			t.Errorf("%+v: %v", c.in, err)
+		}
+	}
+
+	data := "x"
+	for _, c := range []struct {
+		in   filePutIn
+		kind string
+	}{
+		{filePutIn{Instance: "c", Path: "/a", Mode: "0644"}, "invalid_argument"},
+		{filePutIn{Instance: "c", Path: "/a", Mode: "0644", Data: &data, SecretData: sdk.Secret("y")}, "invalid_argument"},
+		{filePutIn{Instance: "c", Path: "/a", Mode: "999", Data: &data}, "invalid_argument"},
+		{filePutIn{Instance: "c", Path: "a", Mode: "0644", Data: &data}, "invalid_argument"},
+		{filePutIn{Instance: "theirs", Path: "/a", Mode: "0644", Data: &data}, "precondition"},
+	} {
+		if _, err := s.filePut(ctx, c.in, true); kind(err) != c.kind {
+			t.Errorf("%+v: %v", c.in, err)
+		}
+	}
+	// A secret's diff says nothing of it.
+	p, err := s.filePut(ctx, filePutIn{Instance: "c", Path: "/etc/hostname", Mode: "0644", SecretData: sdk.Secret("s3cret")}, false)
+	if err != nil || !p.Changed || strings.Contains(p.Diff, "s3cret") {
+		t.Errorf("secret diff: %+v, %v", p, err)
+	}
+}
+
+func TestGenericRefusals(t *testing.T) {
+	f := insideFake()
+	f.objects["/1.0/network-acls/theirs"] = map[string]any{"name": "theirs", "config": map[string]string{}}
+	s := newSession(t, f, "user.owner")
+	for _, c := range []struct {
+		in   genericIn
+		kind string
+	}{
+		{genericIn{Path: "/1.0/network-acls", Name: "x", State: "present"}, "invalid_argument"},
+		{genericIn{Path: "../x", Name: "x", State: "present"}, "invalid_argument"},
+		{genericIn{Path: "network-acls?x=1", Name: "x", State: "present"}, "invalid_argument"},
+		{genericIn{Path: "network-acls", Name: "x", Body: "[1]", State: "present"}, "invalid_argument"},
+		{genericIn{Path: "network-acls", Name: "theirs", State: "absent"}, "precondition"},
+		{genericIn{Path: "network-acls", Name: "theirs", Body: `{"description": "mine"}`, State: "present"}, "precondition"},
+	} {
+		if _, err := s.generic(t.Context(), c.in, true); kind(err) != c.kind {
+			t.Errorf("%+v: %v", c.in, err)
+		}
+	}
+}
+
+// subset holds for any JSON against itself, and never panics.
+func FuzzSubset(f *testing.F) {
+	f.Add(`{"a": {"b": [1, "x", null]}, "c": true}`, `{"a": {}}`)
+	f.Add(`[]`, `null`)
+	f.Fuzz(func(t *testing.T, a, b string) {
+		x, err := body(a)
+		if err != nil {
+			return
+		}
+		if !subset(any(x), any(x)) {
+			t.Errorf("%s is not a subset of itself", a)
+		}
+		if y, err := body(b); err == nil {
+			_ = subset(any(x), any(y))
+			_ = fields("+", y)
+		}
+	})
+}
+
+// A log of exec is read only under the instance it ran in.
+func TestLogfileOutsideInstance(t *testing.T) {
+	s := newSession(t, insideFake(), "")
+	for _, log := range []string{"/1.0/instances/other/logs/x", "/1.0/instances/c/logs/../../../x", "/1.0/projects"} {
+		if _, _, err := s.logfile(t.Context(), "/1.0/instances/c", log, 10); kind(err) != "lxd" || !strings.Contains(err.Error(), "outside") {
+			t.Errorf("%s: %v", log, err)
+		}
+	}
+}
