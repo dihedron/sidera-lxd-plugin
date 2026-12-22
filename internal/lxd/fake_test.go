@@ -43,6 +43,8 @@ type fake struct {
 	logs  map[string]string        // logs of exec, by path
 	files map[string]fakeFile      // files of instances, by instance path and file path
 	execs []api.InstanceExecPost
+	// broken answers every request but /1.0 with an error.
+	broken bool
 }
 
 type fakeFile struct {
@@ -99,6 +101,10 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	if path == "/1.0" {
 		ok(api.Server{ServerUntrusted: api.ServerUntrusted{APIVersion: "1.0", Auth: "trusted", APIExtensions: []string{"projects"}}})
+		return
+	}
+	if f.broken {
+		fail(http.StatusInternalServerError, "broken")
 		return
 	}
 	if id, cut := strings.CutPrefix(path, "/1.0/operations/"); cut {

@@ -184,3 +184,104 @@ func TestLogfileOutsideInstance(t *testing.T) {
 		}
 	}
 }
+
+// Every operation reports an LXD that fails, naming it, and changes nothing.
+func TestBrokenLXD(t *testing.T) {
+	f := insideFake()
+	s := newSession(t, f, "user.owner")
+	f.mu.Lock()
+	f.broken = true
+	f.mu.Unlock()
+	ctx := sdk.Ctx{Context: t.Context()}
+	data := "x"
+	for name, call := range map[string]func() error{
+		"info": func() error { _, err := info(ctx, s, infoIn{Kind: "instance", Name: "c"}); return err },
+		"project": func() error {
+			_, err := s.reconcile(ctx, projectIn{Name: "p", State: "present"}.want(), true)
+			return err
+		},
+		"instance": func() error { _, err := s.instance(ctx, instanceIn{Name: "c", State: "running"}, true); return err },
+		"snapshot": func() error {
+			_, err := s.snapshot(ctx, snapshotIn{Instance: "c", Name: "s", State: "present"}, true)
+			return err
+		},
+		"restore": func() error {
+			_, err := restore(ctx, s, restoreIn{Instance: "c", Snapshot: "s"}, sdk.Plan[doneOut]{})
+			return err
+		},
+		"exec": func() error {
+			_, err := execute(ctx, s, execIn{Instance: "c", Argv: []string{"x"}}, sdk.Plan[execOut]{})
+			return err
+		},
+		"file_put": func() error {
+			_, err := s.filePut(ctx, filePutIn{Instance: "c", Path: "/a", Mode: "0644", Data: &data}, true)
+			return err
+		},
+		"file_get": func() error { _, err := fileGet(ctx, s, fileGetIn{Instance: "c", Path: "/a", MaxBytes: 1}); return err },
+		"object": func() error {
+			_, err := s.generic(ctx, genericIn{Path: "network-acls", Name: "a", State: "present"}, true)
+			return err
+		},
+		"answers": func() error { return s.answers(ctx, "/1.0/instances/c") },
+	} {
+		if err := call(); kind(err) != "lxd" || !strings.Contains(err.Error(), "broken") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestInsideCheckMode(t *testing.T) {
+	f := insideFake()
+	f.objects["/1.0/instances/c/snapshots/old"] = map[string]any{"name": "old"}
+	f.objects["/1.0/network-acls/web"] = map[string]any{"name": "web", "description": "d", "config": map[string]string{"user.owner": "yes"}}
+	s := newSession(t, f, "user.owner")
+	ctx := t.Context()
+	for name, call := range map[string]func() (bool, string, error){
+		"snapshot new": func() (bool, string, error) {
+			p, err := s.snapshot(ctx, snapshotIn{Instance: "c", Name: "new", State: "present"}, false)
+			return p.Changed, p.Diff, err
+		},
+		"snapshot gone": func() (bool, string, error) {
+			p, err := s.snapshot(ctx, snapshotIn{Instance: "c", Name: "old", State: "absent"}, false)
+			return p.Changed, p.Diff, err
+		},
+		"object new": func() (bool, string, error) {
+			p, err := s.generic(ctx, genericIn{Path: "network-acls", Name: "new", Body: `{"description": "n"}`, State: "present"}, false)
+			return p.Changed, p.Diff, err
+		},
+		"object change": func() (bool, string, error) {
+			p, err := s.generic(ctx, genericIn{Path: "network-acls", Name: "web", Body: `{"description": "e"}`, State: "present"}, false)
+			return p.Changed, p.Diff, err
+		},
+		"object gone": func() (bool, string, error) {
+			p, err := s.generic(ctx, genericIn{Path: "network-acls", Name: "web", State: "absent"}, false)
+			return p.Changed, p.Diff, err
+		},
+	} {
+		if changed, diff, err := call(); err != nil || !changed || diff == "" {
+			t.Errorf("%s: %v %q %v", name, changed, diff, err)
+		}
+	}
+	if _, err := s.snapshot(ctx, snapshotIn{Instance: "theirs", Name: "s", State: "present"}, false); kind(err) != "precondition" {
+		t.Errorf("snapshot of theirs: %v", err)
+	}
+	if _, err := s.snapshot(ctx, snapshotIn{Instance: "nosuch", Name: "s", State: "present"}, false); kind(err) != "not_found" {
+		t.Errorf("snapshot of nosuch: %v", err)
+	}
+	for _, r := range f.requests {
+		if !strings.HasPrefix(r, "GET ") {
+			t.Errorf("check mode sent %s", r)
+		}
+	}
+}
+
+func TestMalformedPaths(t *testing.T) {
+	f := insideFake()
+	s := newSession(t, f, "")
+	if _, err := query(sdk.Ctx{Context: t.Context()}, s, queryIn{Path: "/1.0/%zz"}); kind(err) != "invalid_argument" {
+		t.Errorf("query: %v", err)
+	}
+	if _, _, err := s.logfile(t.Context(), "/1.0/instances/c", "/1.0/instances/c/logs/exec-output/missing", 10); kind(err) != "lxd" || !strings.Contains(err.Error(), "404") {
+		t.Errorf("missing log: %v", err)
+	}
+}

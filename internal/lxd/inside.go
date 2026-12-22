@@ -335,22 +335,14 @@ func (s *session) file(ctx context.Context, instance, name string, limit int) (*
 // insideOps are the operations on snapshots and inside instances.
 func insideOps() []sdk.Operation {
 	return []sdk.Operation{
-		sdk.APIOp[*session, snapshotIn, objectOut]{Name: "snapshot", Doc: "Keep a snapshot of an instance, or absent", Idempotent: true,
-			Check: func(ctx sdk.Ctx, s *session, in snapshotIn) (sdk.Plan[objectOut], error) {
-				return s.snapshot(ctx, in, false)
-			},
-			Fused: func(ctx sdk.Ctx, s *session, in snapshotIn) (sdk.Plan[objectOut], error) {
-				return s.snapshot(ctx, in, true)
-			}},
+		keep("snapshot", "Keep a snapshot of an instance, or absent", func(ctx context.Context, s *session, in snapshotIn, write bool) (sdk.Plan[objectOut], error) {
+			return s.snapshot(ctx, in, write)
+		}),
 		sdk.APIOp[*session, restoreIn, doneOut]{Name: "restore", Doc: "Return an instance to a snapshot", Apply: restore},
 		sdk.APIOp[*session, execIn, execOut]{Name: "exec", Doc: "Run a command in an instance through LXD, not SSH, and give its status and output", Apply: execute},
-		sdk.APIOp[*session, filePutIn, fileOut]{Name: "file_put", Doc: "Write a file in an instance, if its content, mode or owner differ", Idempotent: true,
-			Check: func(ctx sdk.Ctx, s *session, in filePutIn) (sdk.Plan[fileOut], error) {
-				return s.filePut(ctx, in, false)
-			},
-			Fused: func(ctx sdk.Ctx, s *session, in filePutIn) (sdk.Plan[fileOut], error) {
-				return s.filePut(ctx, in, true)
-			}},
+		keep("file_put", "Write a file in an instance, if its content, mode or owner differ", func(ctx context.Context, s *session, in filePutIn, write bool) (sdk.Plan[fileOut], error) {
+			return s.filePut(ctx, in, write)
+		}),
 		reader("file_get", "Read a file of an instance, such as a host key", fileGet),
 		genericOp(),
 	}

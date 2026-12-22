@@ -158,11 +158,8 @@ func fields(sign string, o map[string]any) string {
 }
 
 func genericOp() sdk.Operation {
-	run := func(write bool) func(sdk.Ctx, *session, genericIn) (sdk.Plan[objectOut], error) {
-		return func(ctx sdk.Ctx, s *session, in genericIn) (sdk.Plan[objectOut], error) {
+	return keep("object", "Keep any object of the API created with POST, changed with PATCH and deleted with DELETE, such as a network ACL; only the fields of body are compared",
+		func(ctx context.Context, s *session, in genericIn, write bool) (sdk.Plan[objectOut], error) {
 			return s.generic(ctx, in, write)
-		}
-	}
-	return sdk.APIOp[*session, genericIn, objectOut]{Name: "object", Doc: "Keep any object of the API created with POST, changed with PATCH and deleted with DELETE, such as a network ACL; only the fields of body are compared",
-		Idempotent: true, Check: run(false), Fused: run(true)}
+		})
 }

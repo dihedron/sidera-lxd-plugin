@@ -1,6 +1,7 @@
 package lxd
 
 import (
+	"context"
 	"maps"
 	"net/url"
 	"slices"
@@ -102,10 +103,16 @@ func (in profileIn) want() want {
 
 // object is the operation that keeps one kind of object as the play says.
 func object[In interface{ want() want }](name, doc string) sdk.Operation {
-	run := func(write bool) func(sdk.Ctx, *session, In) (sdk.Plan[objectOut], error) {
-		return func(ctx sdk.Ctx, s *session, in In) (sdk.Plan[objectOut], error) {
-			return s.reconcile(ctx, in.want(), write)
-		}
+	return keep(name, doc, func(ctx context.Context, s *session, in In, write bool) (sdk.Plan[objectOut], error) {
+		return s.reconcile(ctx, in.want(), write)
+	})
+}
+
+// keep is an idempotent operation: f says what it would change, and with
+// write changes it.
+func keep[In, Out any](name, doc string, f func(ctx context.Context, s *session, in In, write bool) (sdk.Plan[Out], error)) sdk.Operation {
+	run := func(write bool) func(sdk.Ctx, *session, In) (sdk.Plan[Out], error) {
+		return func(ctx sdk.Ctx, s *session, in In) (sdk.Plan[Out], error) { return f(ctx, s, in, write) }
 	}
-	return sdk.APIOp[*session, In, objectOut]{Name: name, Doc: doc, Idempotent: true, Check: run(false), Fused: run(true)}
+	return sdk.APIOp[*session, In, Out]{Name: name, Doc: doc, Idempotent: true, Check: run(false), Fused: run(true)}
 }
