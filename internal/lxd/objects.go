@@ -276,27 +276,37 @@ func creationDiff(body map[string]any) string {
 // write sends a change, with the ETag of what was read, and waits for it if
 // LXD runs it in the background.
 func (s *session) write(ctx context.Context, method, path string, body any, etag string) error {
+	_, err := s.do(ctx, method, path, body, etag)
+	return err
+}
+
+// do is write, and gives the metadata of LXD's background operation, if
+// there is one.
+func (s *session) do(ctx context.Context, method, path string, body any, etag string) (map[string]any, error) {
 	u, err := s.at(path)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	c := s.client(ctx)
+	var metadata map[string]any
 	r, _, err := c.RawQuery(method, u, body, etag)
 	if err == nil && r.Type == api.AsyncResponse {
 		var op *api.Operation
 		if op, err = r.MetadataAsOperation(); err == nil {
 			if op, _, err = c.GetOperationWait(op.ID, -1); err == nil && op.StatusCode != api.Success {
 				err = fmt.Errorf("%s", op.Err)
+			} else if err == nil {
+				metadata = op.Metadata
 			}
 		}
 	}
 	switch {
 	case err == nil:
-		return nil
+		return metadata, nil
 	case api.StatusErrorCheck(err, http.StatusPreconditionFailed):
-		return sdk.Errorf("concurrent_modification", "lxd at %s: %s %s: changed by someone else since it was read: %v", s.where, method, path, err)
+		return nil, sdk.Errorf("concurrent_modification", "lxd at %s: %s %s: changed by someone else since it was read: %v", s.where, method, path, err)
 	case api.StatusErrorCheck(err, http.StatusConflict):
-		return sdk.Errorf("concurrent_modification", "lxd at %s: %s %s: made by someone else since it was read: %v", s.where, method, path, err)
+		return nil, sdk.Errorf("concurrent_modification", "lxd at %s: %s %s: made by someone else since it was read: %v", s.where, method, path, err)
 	}
-	return sdk.Errorf("lxd", "lxd at %s: %s %s: %v", s.where, method, path, err)
+	return nil, sdk.Errorf("lxd", "lxd at %s: %s %s: %v", s.where, method, path, err)
 }

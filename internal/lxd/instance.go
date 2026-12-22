@@ -200,10 +200,7 @@ func (s *session) answering(ctx context.Context, path string) (bool, error) {
 }
 
 func instanceOp() sdk.Operation {
-	run := func(write bool) func(sdk.Ctx, *session, instanceIn) (sdk.Plan[objectOut], error) {
-		return func(ctx sdk.Ctx, s *session, in instanceIn) (sdk.Plan[objectOut], error) {
-			return s.instance(ctx, in, write)
-		}
-	}
-	return sdk.APIOp[*session, instanceIn, objectOut]{Name: "instance", Doc: "Keep an instance as the play says: running, stopped or absent", Idempotent: true, Check: run(false), Fused: run(true)}
+	return keep("instance", "Keep an instance as the play says: running, stopped or absent", func(ctx context.Context, s *session, in instanceIn, write bool) (sdk.Plan[objectOut], error) {
+		return s.instance(ctx, in, write)
+	})
 }

@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"io"
 	"log"
 	"maps"
@@ -19,6 +20,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -36,11 +38,22 @@ type fake struct {
 	objects  map[string]any
 	requests []string
 	// race changes an object behind the client's back before each write.
-	race bool
+	race  bool
+	ops   map[string]api.Operation // finished background operations, by ID
+	logs  map[string]string        // logs of exec, by path
+	files map[string]fakeFile      // files of instances, by instance path and file path
+	execs []api.InstanceExecPost
+	// broken answers every request but /1.0 with an error.
+	broken bool
+}
+
+type fakeFile struct {
+	content        string
+	uid, gid, mode int
 }
 
 func newFake() *fake {
-	return &fake{objects: map[string]any{
+	return &fake{ops: map[string]api.Operation{}, logs: map[string]string{}, files: map[string]fakeFile{}, objects: map[string]any{
 		"/1.0/projects/default": api.Project{Name: "default"},
 		"/1.0/projects/lab":     api.Project{Name: "lab", Config: map[string]string{"user.owner": "yes"}},
 	}}
@@ -90,8 +103,56 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ok(api.Server{ServerUntrusted: api.ServerUntrusted{APIVersion: "1.0", Auth: "trusted", APIExtensions: []string{"projects"}}})
 		return
 	}
-	if strings.HasPrefix(path, "/1.0/operations/") {
-		ok(api.Operation{ID: "op", Status: "Success", StatusCode: api.Success})
+	if f.broken {
+		fail(http.StatusInternalServerError, "broken")
+		return
+	}
+	if id, cut := strings.CutPrefix(path, "/1.0/operations/"); cut {
+		op, found := f.ops[strings.TrimSuffix(id, "/wait")]
+		if !found {
+			op = api.Operation{ID: "op", Status: "Success", StatusCode: api.Success}
+		}
+		ok(op)
+		return
+	}
+	if instance, cut := strings.CutSuffix(path, "/exec"); cut && r.Method == http.MethodPost {
+		f.exec(instance, r, reply)
+		return
+	}
+	if strings.Contains(path, "/logs/") {
+		text, found := f.logs[path]
+		switch {
+		case !found:
+			fail(http.StatusNotFound, "Not Found")
+		case r.Method == http.MethodDelete:
+			delete(f.logs, path)
+			ok(nil)
+		default:
+			_, _ = io.WriteString(w, text)
+		}
+		return
+	}
+	if instance, cut := strings.CutSuffix(path, "/files"); cut {
+		key := instance + ":" + r.URL.Query().Get("path")
+		if r.Method == http.MethodPost {
+			b, _ := io.ReadAll(r.Body)
+			uid, _ := strconv.Atoi(r.Header.Get("X-LXD-uid"))
+			gid, _ := strconv.Atoi(r.Header.Get("X-LXD-gid"))
+			mode, _ := strconv.ParseInt(r.Header.Get("X-LXD-mode"), 8, 32)
+			f.files[key] = fakeFile{content: string(b), uid: uid, gid: gid, mode: int(mode)}
+			ok(nil)
+			return
+		}
+		file, found := f.files[key]
+		if !found {
+			fail(http.StatusNotFound, "Not Found")
+			return
+		}
+		w.Header().Set("X-LXD-uid", strconv.Itoa(file.uid))
+		w.Header().Set("X-LXD-gid", strconv.Itoa(file.gid))
+		w.Header().Set("X-LXD-mode", fmt.Sprintf("%04o", file.mode))
+		w.Header().Set("X-LXD-type", "file")
+		_, _ = io.WriteString(w, file.content)
 		return
 	}
 	if instance, cut := strings.CutSuffix(path, "/state"); cut && strings.HasPrefix(path, "/1.0/instances/") {
@@ -148,6 +209,26 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		maps.Copy(o, body)
 		f.objects[path] = o
 		ok(nil)
+	case http.MethodPatch:
+		if !exists {
+			fail(http.StatusNotFound, "Not Found")
+			return
+		}
+		if _, given := body["config"]; !given && o["config"] != nil {
+			fail(http.StatusInternalServerError, "LXD panics on a PATCH without config")
+			return
+		}
+		for k, v := range body {
+			if m, isMap := v.(map[string]any); isMap {
+				if have, _ := o[k].(map[string]any); have != nil {
+					maps.Copy(have, m)
+					continue
+				}
+			}
+			o[k] = v
+		}
+		f.objects[path] = o
+		ok(nil)
 	case http.MethodDelete:
 		if !exists {
 			fail(http.StatusNotFound, "Not Found")
@@ -160,6 +241,26 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		delete(f.objects, path)
 		ok(nil)
 	}
+}
+
+// exec runs nothing: its stdout is the command, its stderr the environment,
+// and its status 3 for the command false.
+func (f *fake) exec(instance string, r *http.Request, reply func(int, string, any)) {
+	var req api.InstanceExecPost
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	f.execs = append(f.execs, req)
+	n := strconv.Itoa(len(f.execs))
+	out, errs := instance+"/logs/exec-output/exec_"+n+".stdout", instance+"/logs/exec-output/exec_"+n+".stderr"
+	f.logs[out] = strings.Join(req.Command, " ")
+	f.logs[errs] = fmt.Sprint(req.Environment)
+	rc := 0
+	if req.Command[0] == "false" {
+		rc = 3
+	}
+	f.ops["exec"+n] = api.Operation{ID: "exec" + n, Status: "Success", StatusCode: api.Success,
+		Metadata: map[string]any{"return": rc, "output": map[string]any{"1": out, "2": errs}}}
+	reply(http.StatusAccepted, "", api.ResponseRaw{Type: api.AsyncResponse, Status: "Operation created", StatusCode: int(api.OperationCreated),
+		Operation: "/1.0/operations/exec" + n, Metadata: api.Operation{ID: "exec" + n, Status: "Running", StatusCode: api.Running}})
 }
 
 // state reads or changes whether an instance runs.
