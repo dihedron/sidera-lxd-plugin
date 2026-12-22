@@ -10,6 +10,10 @@ github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSs
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/dihedron/sidereal v0.0.1 h1:MKS/acbgh6KneoGp5HPBG2tQ++KyOV9ck2nS5oSIxUg=
 github.com/dihedron/sidereal v0.0.1/go.mod h1:vyHmElo9v+cZu5ZRCKjPTzQMPxnECbzrzJ7KXqiH2Rs=
+github.com/dihedron/sidereal v0.1.0 h1:nQwBwZ+52k/6gfzFQUJkZ3508l+LauYpxTzxU4VfK0o=
+github.com/dihedron/sidereal v0.1.0/go.mod h1:vyHmElo9v+cZu5ZRCKjPTzQMPxnECbzrzJ7KXqiH2Rs=
+github.com/dihedron/sidereal v0.1.1-0.20261222211550-b2a42d9a9f9f h1:0q3GY9pljx60XgLkZ5AIkaQ05J639EKaY9kg2FeRJMc=
+github.com/dihedron/sidereal v0.1.1-0.20261222211550-b2a42d9a9f9f/go.mod h1:vyHmElo9v+cZu5ZRCKjPTzQMPxnECbzrzJ7KXqiH2Rs=
 github.com/fatih/color v1.13.0/go.mod h1:kLAiJbzzSOZDVNGyDpeOxJ47H46qBXwg5ILebYFFOfk=
 github.com/fatih/color v1.19.0 h1:Zp3PiM21/9Ld6FzSKyL5c/BULoe/ONr9KlbYVOfG8+w=
 github.com/fatih/color v1.19.0/go.mod h1:zNk67I0ZUT1bEGsSGyCZYZNrHuTkJJB+r6Q9VuMi0LE=

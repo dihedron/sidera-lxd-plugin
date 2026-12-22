@@ -96,7 +96,7 @@ func TestObjectsOwner(t *testing.T) {
 		}
 	}
 	if f.look("/1.0/profiles/theirs") == nil {
-		t.Error("deleted what the play does not own")
+		t.Error("deleted what the course does not own")
 	}
 	// Without owner, the endpoint changes anything.
 	if p, err := newSession(t, f, "").reconcile(ctx, profileIn{Name: "theirs", State: "absent"}.want(), true); err != nil || !p.Changed {

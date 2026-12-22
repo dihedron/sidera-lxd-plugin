@@ -33,7 +33,7 @@
 
 ## Coding Style & Architecture Standards
 * **Language/Framework:** Go (Golang), standard library first; propose additional libraries where applicable. No cgo: the release binaries are static.
-* **Error Handling:** Never swallow errors. Wrap errors using `fmt.Errorf("context: %w", err)` and never panic on data the caller supplies (a play's arguments, an answer of LXD, the output of a command in an instance): return an error. Errors that reach the user name the endpoint, the object and the operation. Log errors where they occur using `log/slog`; a library takes its logger from the caller and keeps no global.
+* **Error Handling:** Never swallow errors. Wrap errors using `fmt.Errorf("context: %w", err)` and never panic on data the caller supplies (a course's arguments, an answer of LXD, the output of a command in an instance): return an error. Errors that reach the user name the endpoint, the object and the operation. Log errors where they occur using `log/slog`; a library takes its logger from the caller and keeps no global.
 * **Concurrency:** Use explicit context propagation (`context.Context`) across every call to LXD, wait on an LXD operation and background worker; cancellation and deadlines (per operation, per run) travel through it.
 * **Logging:** Use structured logging (with `log/slog`) with contextual keys (`run_id`, `task_id`, `host`, `op`, `plugin`). Never log raw secrets, tokens, or PII: the plugin never puts a value typed `secret` in a log, a result or an error; the engine's redactor is the second line, not the first.
 * **Static text:** Static text (templates, JSON Schemas) lives in its own human-readable file next to its package and is loaded with `//go:embed`; shell code is never built by string concatenation in Go.

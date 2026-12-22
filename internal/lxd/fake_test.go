@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -42,6 +43,7 @@ type fake struct {
 	ops   map[string]api.Operation // finished background operations, by ID
 	logs  map[string]string        // logs of exec, by path
 	files map[string]fakeFile      // files of instances, by instance path and file path
+	dirs  map[string]bool          // directories of instances, keyed as files
 	execs []api.InstanceExecPost
 	// broken answers every request but /1.0 with an error.
 	broken bool
@@ -53,7 +55,7 @@ type fakeFile struct {
 }
 
 func newFake() *fake {
-	return &fake{ops: map[string]api.Operation{}, logs: map[string]string{}, files: map[string]fakeFile{}, objects: map[string]any{
+	return &fake{ops: map[string]api.Operation{}, logs: map[string]string{}, files: map[string]fakeFile{}, dirs: map[string]bool{}, objects: map[string]any{
 		"/1.0/projects/default": api.Project{Name: "default"},
 		"/1.0/projects/lab":     api.Project{Name: "lab", Config: map[string]string{"user.owner": "yes"}},
 	}}
@@ -144,6 +146,17 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		file, found := f.files[key]
+		if dir := r.URL.Query().Get("path"); !found && f.dirs[instance+":"+dir] {
+			var entries []string
+			for k := range f.files {
+				if name, ok := strings.CutPrefix(k, instance+":"+dir+"/"); ok && !strings.Contains(name, "/") {
+					entries = append(entries, name)
+				}
+			}
+			w.Header().Set("X-LXD-type", "directory")
+			ok(entries)
+			return
+		}
 		if !found {
 			fail(http.StatusNotFound, "Not Found")
 			return
@@ -157,6 +170,20 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if instance, cut := strings.CutSuffix(path, "/state"); cut && strings.HasPrefix(path, "/1.0/instances/") {
 		f.state(instance, r, ok, fail)
+		return
+	}
+	if path == "/1.0/instances" && r.Method == http.MethodGet && r.URL.Query().Get("recursion") == "1" {
+		list := []map[string]any{}
+		for _, at := range slices.Sorted(maps.Keys(f.objects)) {
+			if name, ok := strings.CutPrefix(at, path+"/"); ok && !strings.Contains(name, "/") {
+				o, _, _ := f.object(at)
+				o["name"] = name
+				code, _ := o["status_code"].(float64)
+				o["status"] = api.StatusCode(code).String()
+				list = append(list, o)
+			}
+		}
+		ok(list)
 		return
 	}
 	o, etag, exists := f.object(path)

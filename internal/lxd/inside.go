@@ -16,7 +16,7 @@ import (
 	"github.com/dihedron/sidereal/pkg/sdk"
 )
 
-// owned reads an instance the play acts on: it must exist and, with an
+// owned reads an instance the course acts on: it must exist and, with an
 // owner key, carry it.
 func (s *session) owned(ctx context.Context, name string) error {
 	c, err := s.current(ctx, "/1.0/instances/"+url.PathEscape(name))

@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/canonical/lxd v0.0.0-20261221204340-aab179711dbc
-	github.com/dihedron/sidereal v0.0.1
+	github.com/dihedron/sidereal v0.1.1-0.20261222211550-b2a42d9a9f9f
 	github.com/jessevdk/go-flags v1.6.1
 	github.com/joho/godotenv v1.5.1
 )
