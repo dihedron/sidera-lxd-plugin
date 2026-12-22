@@ -8,7 +8,16 @@ The design is in sidereal's repository: [sidereal-lxd-plugin.md](https://github.
 
 ## Status
 
-Version 0.0.1, the first release: a test release, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidereal 0.0.1 or later; `host_key` and `local.read`, which plays that make machines use, come with the release of sidereal after 0.0.1.
+Version 0.1.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidereal 0.2.0 or later.
+
+New in 0.1.0:
+
+- **Fleet source**: `fleet: [plugin:lxd]` lists the instances of a project as hosts, with their groups, variables and `user.sidereal.*` settings, and their host keys read through LXD, so that SSH checks them strictly with no `known_hosts`.
+- **The words of sidereal 0.1.0**: descriptions and errors say course, not play.
+
+Before upgrading:
+
+- Upgrade sidereal to 0.2.0 or later: the host keys of the fleet source need it.
 
 New in 0.0.1:
 
@@ -22,7 +31,7 @@ New in 0.0.1:
 Known limits:
 
 - On an instance that exists, `image` is compared only when it is a fingerprint, not an alias.
-- `make lab` does not check `ipv4` and `addresses`: its bridge has no addresses.
+- The fleet source counts any error reading `/etc/ssh` of a virtual machine as an agent that does not answer: the host is then checked against `known_hosts`.
 - A `PATCH` without `config` makes LXD 5.21 fail (its handler panics); `lxd.object` sends an empty one. The bug is in LXD, not reported yet.
 - Six advisories of the LXD daemon are listed in `.govulncheck-ignore`: they are in code of LXD's module that the plugin does not run.
 - The guides are not written yet (sidereal's backlog, B-30).
