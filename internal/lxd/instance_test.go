@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -111,5 +112,25 @@ func TestInstanceAnswers(t *testing.T) {
 	defer cancel()
 	if err := s.answers(ctx, "/1.0/instances/silent"); kind(err) != "timeout" {
 		t.Errorf("silent: %v", err)
+	}
+}
+
+// A running instance gives its global addresses; a stopped one none.
+func TestInstanceAddresses(t *testing.T) {
+	poll = time.Millisecond
+	f := newFake()
+	s, err := connect(t.Context(), connectIn{Socket: f.unix(t), Project: "lab", Owner: "user.owner"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := instanceIn{Name: "c1", Image: "images:alpine/3.20", State: "running", Type: "container", Protocol: "simplestreams"}
+	p, err := s.instance(t.Context(), in, true)
+	want := map[string][]string{"enp5s0": {"10.0.0.5", "fd42::5"}, "enp6s0": {"fd42::6"}}
+	if err != nil || p.Out.IPv4 != "10.0.0.5" || !maps.EqualFunc(p.Out.Addresses, want, slices.Equal) || !p.Out.Exists {
+		t.Fatalf("%+v %v", p.Out.Addresses, err)
+	}
+	in.State = "stopped"
+	if p, err = s.instance(t.Context(), in, true); err != nil || p.Out.IPv4 != "" || p.Out.Addresses != nil {
+		t.Errorf("%+v %v", p.Out, err)
 	}
 }
