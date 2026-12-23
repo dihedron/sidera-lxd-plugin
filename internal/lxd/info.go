@@ -33,7 +33,7 @@ type queryIn struct {
 
 type objectOut struct {
 	Exists bool   `sidera:"exists"`
-	JSON   string `sidera:"json" doc:"the object as LXD gives it, for json.decode"`
+	JSON   string `sidera:"json,known_after_apply" doc:"the object as LXD gives it, for json.decode"`
 }
 
 func info(ctx sdk.Ctx, s *session, in infoIn) (objectOut, error) {

@@ -85,9 +85,9 @@ func (in instanceIn) want() want {
 // instanceOut is an instance and, when it runs, its addresses.
 type instanceOut struct {
 	Exists    bool                `sidera:"exists"`
-	JSON      string              `sidera:"json" doc:"the instance as LXD gives it, for json.decode"`
-	IPv4      string              `sidera:"ipv4" doc:"its first global IPv4 address, by interface name; empty when it has none yet"`
-	Addresses map[string][]string `sidera:"addresses" doc:"global addresses by interface, as the instance names them"`
+	JSON      string              `sidera:"json,known_after_apply" doc:"the instance as LXD gives it, for json.decode"`
+	IPv4      string              `sidera:"ipv4,known_after_apply" doc:"its first global IPv4 address, by interface name; empty when it has none yet"`
+	Addresses map[string][]string `sidera:"addresses,known_after_apply" doc:"global addresses by interface, as the instance names them"`
 }
 
 func (s *session) instance(ctx context.Context, in instanceIn, write bool) (sdk.Plan[instanceOut], error) {
