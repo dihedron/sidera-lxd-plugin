@@ -8,7 +8,15 @@ The design is in sidera's repository: [sidera-lxd-plugin.md](https://github.com/
 
 ## Status
 
-Version 0.2.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.4.0 or later.
+Version 0.3.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.4.0 or later.
+
+New in 0.3.0:
+
+- **Check mode**: the `json` of every object, and the `ipv4` and `addresses` of an instance, are known only after apply (`known_after_apply`). In `sidera course simulate` (sidera 0.5.0), a call that would change one returns them as Unknown, so the calls that depend on a machine not made yet are reported, not sent.
+
+Before upgrading:
+
+- Nothing to change for `course apply`. In a course you simulate, test `is_known(vm.out.json)` before asking an instance that may not exist yet.
 
 New in 0.2.0:
 
