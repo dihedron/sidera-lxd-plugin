@@ -60,6 +60,19 @@ func TestExec(t *testing.T) {
 	if err != nil || out.RC != 3 || out.Stdout != "false" || !out.Truncated {
 		t.Errorf("false: %+v, %v", out, err)
 	}
+	// LXD fails the operation on 127 and 126; a script's status, all the same
+	for argv0, rc := range map[string]int{"missing": 127, "noexec": 126} {
+		out, err = execute(ctx, s, execIn{Instance: "c", Argv: []string{argv0, "x"}, MaxOutput: 100}, sdk.Plan[execOut]{})
+		if err != nil || out.RC != rc || out.Stdout != argv0+" x" {
+			t.Errorf("%s: %+v, %v", argv0, out, err)
+		}
+	}
+	if _, err = execute(ctx, s, execIn{Instance: "c", Argv: []string{"gone"}, MaxOutput: 100}, sdk.Plan[execOut]{}); kind(err) != "lxd" {
+		t.Errorf("a failed operation with no status: %v", err)
+	}
+	// a command that LXD could not report leaves its logs, as LXD does
+	delete(f.logs, "/1.0/instances/c/logs/exec-output/exec_5.stdout")
+	delete(f.logs, "/1.0/instances/c/logs/exec-output/exec_5.stderr")
 	if len(f.logs) != 0 {
 		t.Errorf("logs left: %v", f.logs)
 	}

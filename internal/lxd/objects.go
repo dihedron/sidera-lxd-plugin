@@ -294,7 +294,7 @@ func (s *session) write(ctx context.Context, method, path string, body any, etag
 }
 
 // do is write, and gives the metadata of LXD's background operation, if
-// there is one.
+// there is one: on an error too, when the operation failed.
 func (s *session) do(ctx context.Context, method, path string, body any, etag string) (map[string]any, error) {
 	u, err := s.at(path)
 	if err != nil {
@@ -306,10 +306,16 @@ func (s *session) do(ctx context.Context, method, path string, body any, etag st
 	if err == nil && r.Type == api.AsyncResponse {
 		var op *api.Operation
 		if op, err = r.MetadataAsOperation(); err == nil {
-			if op, _, err = c.GetOperationWait(op.ID, -1); err == nil && op.StatusCode != api.Success {
+			id := op.ID
+			if op, _, err = c.GetOperationWait(id, -1); err == nil && op.StatusCode != api.Success {
 				err = fmt.Errorf("%s", op.Err)
-			} else if err == nil {
+			}
+			if err == nil {
 				metadata = op.Metadata
+			} else if failed, _, gerr := c.GetOperation(id); gerr == nil {
+				// LXD answers the wait for a failed operation with its
+				// error; the operation keeps its metadata: exec's status
+				metadata = failed.Metadata
 			}
 		}
 	}
@@ -321,5 +327,5 @@ func (s *session) do(ctx context.Context, method, path string, body any, etag st
 	case api.StatusErrorCheck(err, http.StatusConflict):
 		return nil, sdk.Errorf("concurrent_modification", "lxd at %s: %s %s: made by someone else since it was read: %v", s.where, method, path, err)
 	}
-	return nil, sdk.Errorf("lxd", "lxd at %s: %s %s: %v", s.where, method, path, err)
+	return metadata, sdk.Errorf("lxd", "lxd at %s: %s %s: %v", s.where, method, path, err)
 }
