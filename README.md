@@ -8,7 +8,11 @@ The design is in sidereal's repository: [sidereal-lxd-plugin.md](https://github.
 
 ## Status
 
-Version 0.1.2, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidereal 0.2.0 or later.
+Version 0.1.3, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidereal 0.2.0 or later.
+
+New in 0.1.3:
+
+- **`create_body` on `lxd.object`**: fields sent only when the object is created, never compared or changed, for what LXD takes at creation and gives back under another name or not at all, such as an identity's certificate. A course can keep the inner LXD's TLS identities and their groups.
 
 New in 0.1.2:
 
