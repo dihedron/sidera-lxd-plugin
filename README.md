@@ -167,7 +167,7 @@ What an object takes only when it is made, and gives back under another name or 
 
 ### Fleet source
 
-The plugin also lists the instances of a project as hosts of sidereal's fleet. It needs sidereal 0.2.0 or later, for the host keys. In `sidereal.yaml`:
+The plugin also lists the instances of a project as hosts of sidereal's fleet. It needs sidereal 0.2.0 or later, for the host keys. A project that does not exist yet gives an empty fleet, so that the course that makes it can run; a host the course names is then unknown, as in any empty fleet. In `sidereal.yaml`:
 
 ```yaml
 fleet: [plugin:lxd]

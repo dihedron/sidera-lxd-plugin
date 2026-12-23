@@ -54,6 +54,11 @@ func list(ctx context.Context, in fleetIn) (*sdk.Fleet, error) {
 		status = []string{api.Running.String()}
 	}
 	s, err := connect(ctx, connectIn{Socket: in.Socket, URL: in.URL, ClientCert: in.ClientCert, ClientKey: in.ClientKey, ServerCert: in.ServerCert, Project: in.Project})
+	if api.StatusErrorCheck(err, http.StatusNotFound) {
+		// a project not made yet has no instances: the course that builds it
+		// runs with an empty fleet, and a host it names is still unknown
+		return &sdk.Fleet{}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
