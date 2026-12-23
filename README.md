@@ -142,6 +142,14 @@ Inside instances, through LXD rather than SSH (for a virtual machine, `lxd-agent
                body = json.encode({"egress": [{"action": "allow", "state": "enabled"}]}))
 ```
 
+What an object takes only when it is made, and gives back under another name or not at all, goes in `create_body`: it is sent with the creation, and never compared or changed. An identity of the server, which LXD takes as `certificate` and gives back as `tls_certificate`:
+
+```python
+    lxd.object(lx, path = "auth/identities/tls", name = "spire",
+               body = json.encode({"groups": ["spire"]}),
+               create_body = json.encode({"certificate": pem}))
+```
+
 `lxd.info` reads a project, network, storage pool, storage volume (with `pool`), profile or instance; `lxd.query` reads any path of the API with GET, in the endpoint's project unless the path names one. An object that is not there gives `exists = False`, not an error. `sidereal operation show lxd.info` lists the arguments; the specification has complete courses.
 
 ### Fleet source

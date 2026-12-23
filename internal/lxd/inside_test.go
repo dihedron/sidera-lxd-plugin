@@ -135,6 +135,31 @@ func TestRestoreAndFiles(t *testing.T) {
 	}
 }
 
+// create_body goes into the creation only: an identity's certificate, which
+// LXD gives back as tls_certificate, is no change on the next run.
+func TestGenericCreateBody(t *testing.T) {
+	f := insideFake()
+	s := newSession(t, f, "")
+	in := genericIn{Path: "auth/identities/tls", Name: "spire", Body: `{"groups": ["spire"]}`, Create: `{"certificate": "PEM", "groups": ["other"]}`, State: "present"}
+	p, err := s.generic(t.Context(), in, true)
+	if err != nil || !p.Changed {
+		t.Fatalf("create: %+v, %v", p, err)
+	}
+	got := f.look("/1.0/auth/identities/tls/spire")
+	if got["certificate"] != "PEM" || fmt.Sprint(got["groups"]) != "[spire]" {
+		t.Errorf("created %v: body wins over create_body", got)
+	}
+	delete(f.objects["/1.0/auth/identities/tls/spire"].(map[string]any), "certificate")
+	in.Create = `{"certificate": "OTHER"}`
+	if p, err := s.generic(t.Context(), in, true); err != nil || p.Changed {
+		t.Errorf("again: %+v, %v", p, err)
+	}
+	in.Create = "[1]"
+	if _, err := s.generic(t.Context(), in, false); kind(err) != "invalid_argument" {
+		t.Errorf("create_body [1]: %v", err)
+	}
+}
+
 func TestGenericRefusals(t *testing.T) {
 	f := insideFake()
 	f.objects["/1.0/network-acls/theirs"] = map[string]any{"name": "theirs", "config": map[string]string{}}
