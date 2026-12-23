@@ -15,10 +15,13 @@ import (
 )
 
 type genericIn struct {
-	Path  string `sidereal:"path,required" doc:"a collection of the API, under /1.0, such as network-acls or networks/lxdbr0/forwards"`
-	Name  string `sidereal:"name,required" doc:"the name of the object, the last part of its path"`
-	Body  string `sidereal:"body" doc:"the object as JSON, as json.encode gives it; only its fields are compared, and changed with PATCH"`
-	State string `sidereal:"state,enum=present|absent,default=present" doc:"present or absent"`
+	Path string `sidereal:"path,required" doc:"a collection of the API, under /1.0, such as network-acls or networks/lxdbr0/forwards"`
+	Name string `sidereal:"name,required" doc:"the name of the object, the last part of its path"`
+	Body string `sidereal:"body" doc:"the object as JSON, as json.encode gives it; only its fields are compared, and changed with PATCH"`
+	// Create holds what an object takes only when it is made, and gives back
+	// under another name or not at all, such as the certificate of an identity.
+	Create string `sidereal:"create_body" doc:"fields sent only when the object is created, as JSON; never compared or changed"`
+	State  string `sidereal:"state,enum=present|absent,default=present" doc:"present or absent"`
 }
 
 // body reads the JSON object a course gives.
@@ -63,6 +66,10 @@ func (s *session) generic(ctx context.Context, in genericIn, write bool) (sdk.Pl
 	if err != nil {
 		return sdk.Plan[objectOut]{}, err
 	}
+	once, err := body(in.Create)
+	if err != nil {
+		return sdk.Plan[objectOut]{}, fmt.Errorf("create_body: %w", err)
+	}
 	collection := "/1.0/" + strings.TrimSuffix(in.Path, "/")
 	at := collection + "/" + url.PathEscape(in.Name)
 	title := in.Path + "/" + in.Name
@@ -74,7 +81,8 @@ func (s *session) generic(ctx context.Context, in genericIn, write bool) (sdk.Pl
 		if in.State == "absent" {
 			return sdk.Plan[objectOut]{}, nil
 		}
-		create := maps.Clone(want)
+		create := maps.Clone(once)
+		maps.Copy(create, want)
 		create["name"] = in.Name
 		if s.owner != "" {
 			config, _ := create["config"].(map[string]any)
