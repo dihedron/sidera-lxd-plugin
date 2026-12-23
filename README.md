@@ -8,7 +8,17 @@ The design is in sidera's repository: [sidera-lxd-plugin.md](https://github.com/
 
 ## Status
 
-Version 0.1.5, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.2.0 or later.
+Version 0.2.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.4.0 or later.
+
+New in 0.2.0:
+
+- **sidera**: the engine, until now sidereal, is [sidera](https://github.com/dihedron/sidera); the plugin is **sidera-lxd-plugin**, its binary `sidera-lxd`, its module `github.com/dihedron/sidera-lxd-plugin`, built on sidera 0.4.0.
+- **Fleet source**: a project that does not exist yet gives an empty fleet, so that the course that makes it can run.
+
+Before upgrading:
+
+- Install sidera 0.4.0: this plugin does not load in sidereal, and sidera does not load the plugin's earlier releases. Install it with `sidera plugin install lxd@0.2.0 ./sidera-lxd`.
+- Rename the instance settings the fleet source reads: `user.sidereal.*` is now `user.sidera.*` (`address`, `port`, `user`, `become`, `groups`, `var.*`).
 
 New in 0.1.5:
 
