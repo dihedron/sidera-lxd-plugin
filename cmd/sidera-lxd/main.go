@@ -1,4 +1,4 @@
-// Command sidereal-lxd is the LXD plugin of sidereal. Started by sidereal, it
+// Command sidera-lxd is the LXD plugin of sidera. Started by sidera, it
 // serves the plugin protocol; started by a person, it answers its commands,
 // such as version.
 package main
@@ -8,13 +8,13 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/dihedron/sidereal-lxd-plugin/internal/command"
-	"github.com/dihedron/sidereal-lxd-plugin/internal/lxd"
-	"github.com/dihedron/sidereal/pkg/sdk"
+	"github.com/dihedron/sidera-lxd-plugin/internal/command"
+	"github.com/dihedron/sidera-lxd-plugin/internal/lxd"
+	"github.com/dihedron/sidera/pkg/sdk"
 	"github.com/jessevdk/go-flags"
 )
 
-// Exit statuses of the command line, as sidereal's (its spec §11).
+// Exit statuses of the command line, as sidera's (its spec §11).
 const (
 	exitOK     = 0
 	exitFailed = 1
@@ -22,7 +22,7 @@ const (
 )
 
 func main() {
-	// sidereal sets the cookie of the handshake when it starts a plugin
+	// sidera sets the cookie of the handshake when it starts a plugin
 	if os.Getenv(sdk.Handshake.MagicCookieKey) != "" {
 		sdk.Serve(lxd.Plugin())
 		return
@@ -49,6 +49,6 @@ func run() int {
 		_, _ = fmt.Fprintln(os.Stderr, err)
 		return exitUsage
 	}
-	_, _ = fmt.Fprintln(os.Stderr, "sidereal-lxd:", err)
+	_, _ = fmt.Fprintln(os.Stderr, "sidera-lxd:", err)
 	return exitFailed
 }

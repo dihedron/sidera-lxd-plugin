@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dihedron/sidereal/pkg/sdk"
+	"github.com/dihedron/sidera/pkg/sdk"
 )
 
 func kindOf(err error) string {

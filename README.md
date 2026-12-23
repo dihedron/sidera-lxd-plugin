@@ -1,14 +1,14 @@
-<p align="center"><img src="assets/logo/sidereal.svg" width="96" height="96" alt="sidereal: a sidereal dial with a yellow course ending on a white star"></p>
+<p align="center"><img src="assets/logo/sidera.svg" width="96" height="96" alt="sidera: a sidera dial with a yellow course ending on a white star"></p>
 
-# sidereal-lxd-plugin
+# sidera-lxd-plugin
 
-The LXD plugin of [sidereal](https://github.com/dihedron/sidereal): courses that manage projects, networks, storage pools and volumes, profiles, instances and snapshots, and run commands and copy files inside instances, through LXD's API, on the local Unix socket or on a remote server over HTTPS.
+The LXD plugin of [sidera](https://github.com/dihedron/sidera): courses that manage projects, networks, storage pools and volumes, profiles, instances and snapshots, and run commands and copy files inside instances, through LXD's API, on the local Unix socket or on a remote server over HTTPS.
 
-The design is in sidereal's repository: [sidereal-lxd-plugin.md](https://github.com/dihedron/sidereal/blob/main/.specs/sidereal-lxd-plugin.md).
+The design is in sidera's repository: [sidera-lxd-plugin.md](https://github.com/dihedron/sidera/blob/main/.specs/sidera-lxd-plugin.md).
 
 ## Status
 
-Version 0.1.5, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidereal 0.2.0 or later.
+Version 0.1.5, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.2.0 or later.
 
 New in 0.1.5:
 
@@ -34,12 +34,12 @@ New in 0.1.1:
 
 New in 0.1.0:
 
-- **Fleet source**: `fleet: [plugin:lxd]` lists the instances of a project as hosts, with their groups, variables and `user.sidereal.*` settings, and their host keys read through LXD, so that SSH checks them strictly with no `known_hosts`.
-- **The words of sidereal 0.1.0**: descriptions and errors say course, not play.
+- **Fleet source**: `fleet: [plugin:lxd]` lists the instances of a project as hosts, with their groups, variables and `user.sidera.*` settings, and their host keys read through LXD, so that SSH checks them strictly with no `known_hosts`.
+- **The words of sidera 0.1.0**: descriptions and errors say course, not play.
 
 Before upgrading:
 
-- Upgrade sidereal to 0.2.0 or later: the host keys of the fleet source need it.
+- Upgrade sidera to 0.2.0 or later: the host keys of the fleet source need it.
 
 New in 0.0.1:
 
@@ -56,19 +56,19 @@ Known limits:
 - The fleet source counts any error reading `/etc/ssh` of a virtual machine as an agent that does not answer: the host is then checked against `known_hosts`.
 - A `PATCH` of a group in LXD 5.21 drops the permissions it already has instead of keeping them; `lxd.object` uses PUT. The bug is in LXD, not reported yet.
 - Six advisories of the LXD daemon are listed in `.govulncheck-ignore`: they are in code of LXD's module that the plugin does not run.
-- The guides are not written yet (sidereal's backlog, B-30).
+- The guides are not written yet (sidera's backlog, B-30).
 
 ## Install
 
-Download the archive for your platform from the [releases](https://github.com/dihedron/sidereal-lxd-plugin/releases), with `checksums.txt` and `checksums.txt.asc`, then:
+Download the archive for your platform from the [releases](https://github.com/dihedron/sidera-lxd-plugin/releases), with `checksums.txt` and `checksums.txt.asc`, then:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/dihedron/sidereal-lxd-plugin/main/packaging/signing-key.asc
+curl -fsSLO https://raw.githubusercontent.com/dihedron/sidera-lxd-plugin/main/packaging/signing-key.asc
 gpg --import signing-key.asc
-gpg --verify checksums.txt.asc checksums.txt      # "Good signature from sidereal-lxd-plugin packaging"
+gpg --verify checksums.txt.asc checksums.txt      # "Good signature from sidereal-lxd-plugin packaging" (the key's first name)
 sha256sum --check --ignore-missing checksums.txt  # "OK" for your archive
-tar xzf sidereal-lxd-plugin_0.0.1_Linux_x86_64.tar.gz sidereal-lxd
-sidereal plugin install lxd@0.0.1 ./sidereal-lxd   # in the project: copies it and pins it in sidereal.lock
+tar xzf sidera-lxd-plugin_0.0.1_Linux_x86_64.tar.gz sidera-lxd
+sidera plugin install lxd@0.0.1 ./sidera-lxd   # in the project: copies it and pins it in sidera.lock
 ```
 
 From source, `make` builds it into `dist/` (see Build).
@@ -102,7 +102,7 @@ def main(ctx):
 Projects, networks, storage pools, storage volumes and profiles each have an idempotent operation, with `state = "present"` (the default) or `"absent"`:
 
 ```python
-    lx = lxd.connect(project = "lab", owner = "user.sidereal-lab")
+    lx = lxd.connect(project = "lab", owner = "user.sidera-lab")
     lxd.storage_pool(lx, name = "lab", driver = "dir")
     lxd.storage_volume(lx, pool = "lab", name = "cache", size = "10GiB")
     lxd.profile(lx, name = "small",
@@ -163,33 +163,33 @@ What an object takes only when it is made, and gives back under another name or 
                create_body = json.encode({"certificate": pem}))
 ```
 
-`lxd.info` reads a project, network, storage pool, storage volume (with `pool`), profile or instance; `lxd.query` reads any path of the API with GET, in the endpoint's project unless the path names one. An object that is not there gives `exists = False`, not an error. `sidereal operation show lxd.info` lists the arguments; the specification has complete courses.
+`lxd.info` reads a project, network, storage pool, storage volume (with `pool`), profile or instance; `lxd.query` reads any path of the API with GET, in the endpoint's project unless the path names one. An object that is not there gives `exists = False`, not an error. `sidera operation show lxd.info` lists the arguments; the specification has complete courses.
 
 ### Fleet source
 
-The plugin also lists the instances of a project as hosts of sidereal's fleet. It needs sidereal 0.2.0 or later, for the host keys. A project that does not exist yet gives an empty fleet, so that the course that makes it can run; a host the course names is then unknown, as in any empty fleet. In `sidereal.yaml`:
+The plugin also lists the instances of a project as hosts of sidera's fleet. It needs sidera 0.2.0 or later, for the host keys. A project that does not exist yet gives an empty fleet, so that the course that makes it can run; a host the course names is then unknown, as in any empty fleet. In `sidera.yaml`:
 
 ```yaml
 fleet: [plugin:lxd]
 sources:
   lxd:
-    project: sidereal-lab
-    select: user.sidereal-lab   # only the instances where this key is "yes"
+    project: sidera-lab
+    select: user.sidera-lab   # only the instances where this key is "yes"
     user: deploy
     become: sudo
 ```
 
-`sidereal fleet show` then lists them. The settings take `socket`, `url`, `client_cert`, `client_key` and `server_cert` as `lxd.connect` does, `status` (default `[Running]`), and `host_keys` (default `true`). Each instance becomes a host:
+`sidera fleet show` then lists them. The settings take `socket`, `url`, `client_cert`, `client_key` and `server_cert` as `lxd.connect` does, `status` (default `[Running]`), and `host_keys` (default `true`). Each instance becomes a host:
 
-- **Address:** its first global IPv4 address, or `user.sidereal.address`. A listed instance with neither fails the listing: it is still starting.
-- **Login:** `user.sidereal.port`, `user.sidereal.user` and `user.sidereal.become` override the settings.
-- **Groups:** those in `user.sidereal.groups` (comma-separated), then its profiles, then `container` or `virtual-machine`. A group of the same name in `fleet.star` fails the fleet build.
-- **Variables:** `user.sidereal.var.NAME` gives `NAME`; the plugin adds `lxd_project`, `lxd_type`, `lxd_architecture`, `lxd_os` and `lxd_release`.
+- **Address:** its first global IPv4 address, or `user.sidera.address`. A listed instance with neither fails the listing: it is still starting.
+- **Login:** `user.sidera.port`, `user.sidera.user` and `user.sidera.become` override the settings.
+- **Groups:** those in `user.sidera.groups` (comma-separated), then its profiles, then `container` or `virtual-machine`. A group of the same name in `fleet.star` fails the fleet build.
+- **Variables:** `user.sidera.var.NAME` gives `NAME`; the plugin adds `lxd_project`, `lxd_type`, `lxd_architecture`, `lxd_os` and `lxd_release`.
 - **Host keys:** `/etc/ssh/ssh_host_*_key.pub` of a running instance, read through LXD (through the agent in a virtual machine), DSA keys left out. SSH then accepts only those keys, with no `known_hosts` and no trust on first use. An instance without them, or a VM without an agent, is checked against `known_hosts`.
 
-The `user.sidereal.*` keys are instance config, which anyone with access to LXD can read and change: put no secret in them.
+The `user.sidera.*` keys are instance config, which anyone with access to LXD can read and change: put no secret in them.
 
-`make lab` runs the operations against the LXD of this machine, in a project of their own, `sidereal-plugin-test`, with a storage pool of that name, a bridge `sptest0` without addresses, an Alpine container (downloaded) and an Alpine virtual machine (when the machine has the image), and for the fleet source an Alpine container with `sshd` on a NAT bridge `sptest-net` (`10.245.0.0/24`), all removed afterwards: on the Unix socket, and over HTTPS when LXD listens on it (`lxc config set core.https_address 127.0.0.1:8443`), with a client certificate trusted for that project only and removed at the end.
+`make lab` runs the operations against the LXD of this machine, in a project of their own, `sidera-plugin-test`, with a storage pool of that name, a bridge `sptest0` without addresses, an Alpine container (downloaded) and an Alpine virtual machine (when the machine has the image), and for the fleet source an Alpine container with `sshd` on a NAT bridge `sptest-net` (`10.245.0.0/24`), all removed afterwards: on the Unix socket, and over HTTPS when LXD listens on it (`lxc config set core.https_address 127.0.0.1:8443`), with a client certificate trusted for that project only and removed at the end.
 
 ## Build
 
@@ -205,4 +205,4 @@ Building needs Go (the version in `go.mod`), [GoReleaser](https://goreleaser.com
 
 ## License
 
-AGPL-3.0-only; see [LICENSE](LICENSE). The plugin links LXD's Go client, which is under the same license. sidereal itself is MIT: it runs the plugin as a separate program.
+AGPL-3.0-only; see [LICENSE](LICENSE). The plugin links LXD's Go client, which is under the same license. sidera itself is MIT: it runs the plugin as a separate program.

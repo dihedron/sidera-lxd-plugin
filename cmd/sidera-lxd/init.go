@@ -10,7 +10,7 @@ import (
 	"runtime/pprof"
 	"strings"
 
-	"github.com/dihedron/sidereal-lxd-plugin/pkg/metadata"
+	"github.com/dihedron/sidera-lxd-plugin/pkg/metadata"
 	"github.com/joho/godotenv"
 )
 

@@ -6,8 +6,8 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/dihedron/sidereal-lxd-plugin/pkg/metadata"
-	"github.com/dihedron/sidereal/pkg/semver"
+	"github.com/dihedron/sidera-lxd-plugin/pkg/metadata"
+	"github.com/dihedron/sidera/pkg/semver"
 )
 
 // Version is the command that prints information about the application

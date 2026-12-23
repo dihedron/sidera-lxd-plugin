@@ -22,6 +22,6 @@ check() {
 	done
 }
 
-check -C cmd/sidereal-lxd -scan module
+check -C cmd/sidera-lxd -scan module
 check ./...
 exit $rc

@@ -1,14 +1,14 @@
 // Package lxd is the plugin: the namespace lxd and its operations, which
-// .specs/sidereal-lxd-plugin.md in sidereal's repository describes.
+// .specs/sidera-lxd-plugin.md in sidera's repository describes.
 package lxd
 
 import (
-	"github.com/dihedron/sidereal-lxd-plugin/pkg/metadata"
-	"github.com/dihedron/sidereal/pkg/sdk"
+	"github.com/dihedron/sidera-lxd-plugin/pkg/metadata"
+	"github.com/dihedron/sidera/pkg/sdk"
 )
 
-// Plugin is what sidereal loads. Its name and version are the ones that
-// "sidereal plugin install lxd@VERSION FILE" checks: MAJOR.MINOR.PATCH, so
+// Plugin is what sidera loads. Its name and version are the ones that
+// "sidera plugin install lxd@VERSION FILE" checks: MAJOR.MINOR.PATCH, so
 // without the suffix of a snapshot build.
 func Plugin() *sdk.Plugin {
 	return &sdk.Plugin{
