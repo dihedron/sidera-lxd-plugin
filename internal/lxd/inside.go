@@ -143,10 +143,13 @@ func execute(ctx sdk.Ctx, s *session, in execIn, _ sdk.Plan[execOut]) (execOut, 
 	}
 	at := "/1.0/instances/" + url.PathEscape(in.Instance)
 	metadata, err := s.do(ctx, http.MethodPost, at+"/exec", req, "")
-	if err != nil {
+	if rc, _ := metadata["return"].(float64); err != nil && rc != 126 && rc != 127 {
 		// Never the argv or the environment: they may carry secrets.
 		return execOut{}, fmt.Errorf("exec in instance %s: %w", in.Instance, err)
 	}
+	// LXD fails the operation of a command that exits with 127 or 126, as
+	// if it were not found or not executable; a shell's script may end so
+	// too: the status says it.
 	out := execOut{RC: -1}
 	if rc, ok := metadata["return"].(float64); ok {
 		out.RC = int(rc)

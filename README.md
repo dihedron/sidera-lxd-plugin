@@ -8,7 +8,11 @@ The design is in sidereal's repository: [sidereal-lxd-plugin.md](https://github.
 
 ## Status
 
-Version 0.1.4, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidereal 0.2.0 or later.
+Version 0.1.5, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidereal 0.2.0 or later.
+
+New in 0.1.5:
+
+- **`lxd.exec` and `lxd.exec_query` give the statuses 127 and 126**: LXD fails the operation of a command that exits so, as if it were not found or not executable; the plugin reads the status from the failed operation, so that a script ending with 127, such as `command -v` in dash, is a status and not an error.
 
 New in 0.1.4:
 

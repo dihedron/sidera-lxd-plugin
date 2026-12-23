@@ -119,6 +119,11 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if !found {
 			op = api.Operation{ID: "op", Status: "Success", StatusCode: api.Success}
 		}
+		// as LXD: waiting for a failed operation answers its error
+		if strings.HasSuffix(id, "/wait") && op.StatusCode == api.Failure {
+			fail(http.StatusBadRequest, op.Err)
+			return
+		}
 		ok(op)
 		return
 	}
@@ -265,12 +270,23 @@ func (f *fake) exec(instance string, r *http.Request, reply func(int, string, an
 	out, errs := instance+"/logs/exec-output/exec_"+n+".stdout", instance+"/logs/exec-output/exec_"+n+".stderr"
 	f.logs[out] = strings.Join(req.Command, " ")
 	f.logs[errs] = fmt.Sprint(req.Environment)
-	rc := 0
-	if req.Command[0] == "false" {
+	rc, status, code, opErr := 0, "Success", api.Success, ""
+	switch req.Command[0] {
+	case "false":
 		rc = 3
+	case "missing", "noexec": // LXD fails the operation on the statuses 127 and 126
+		rc, status, code, opErr = 127, "Failure", api.Failure, "Command not found"
+		if req.Command[0] == "noexec" {
+			rc, opErr = 126, "Command not executable"
+		}
+	case "gone": // the instance went away: no status
+		rc, status, code, opErr = -1, "Failure", api.Failure, "Instance stopped"
 	}
-	f.ops["exec"+n] = api.Operation{ID: "exec" + n, Status: "Success", StatusCode: api.Success,
-		Metadata: map[string]any{"return": rc, "output": map[string]any{"1": out, "2": errs}}}
+	metadata := map[string]any{"return": rc, "output": map[string]any{"1": out, "2": errs}}
+	if rc == -1 {
+		delete(metadata, "return")
+	}
+	f.ops["exec"+n] = api.Operation{ID: "exec" + n, Status: status, StatusCode: code, Err: opErr, Metadata: metadata}
 	reply(http.StatusAccepted, "", api.ResponseRaw{Type: api.AsyncResponse, Status: "Operation created", StatusCode: int(api.OperationCreated),
 		Operation: "/1.0/operations/exec" + n, Metadata: api.Operation{ID: "exec" + n, Status: "Running", StatusCode: api.Running}})
 }
