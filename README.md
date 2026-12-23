@@ -133,7 +133,7 @@ Instances, containers or virtual machines, are `running` (the default), `stopped
 - On an instance that exists, `image` is compared only when it is a fingerprint.
 - `wait_agent = True` waits until the instance answers. For a virtual machine, that means until `lxd-agent` is up.
 - `devices` are the instance's own, not those of its profiles.
-- A running instance returns `ipv4`, its first global IPv4 address, and `addresses`, its global addresses by interface as the instance names them (a virtual machine says `enp5s0`, not `eth0`). Both are empty until the instance has an address: a fixed `ipv4.address` on its `nic` device avoids the wait.
+- A running instance returns `ipv4`, its first global IPv4 address, and `addresses`, its global addresses by interface as the instance names them (a virtual machine says `enp5s0`, not `eth0`). Both are empty until the instance has an address: a fixed `ipv4.address` on its `nic` device avoids the wait. In `sidera course simulate`, a call that would change an instance or another object returns its `json`, `ipv4` and `addresses` as Unknown (`known_after_apply`): test them with `is_known()` before asking the instance anything.
 
 - `config` and `devices` are compared key by key. The course's keys are set, and the others stay as they are, unless `exact = True`.
 - What only the creation sets (a network's `type`, a pool's `driver` and `source`, a volume's `content_type`, a project's `features`) is never changed in place. A different value fails with `precondition`.
