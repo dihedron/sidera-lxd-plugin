@@ -8,7 +8,12 @@ The design is in sidereal's repository: [sidereal-lxd-plugin.md](https://github.
 
 ## Status
 
-Version 0.1.3, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidereal 0.2.0 or later.
+Version 0.1.4, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidereal 0.2.0 or later.
+
+New in 0.1.4:
+
+- **`lxd.object` changes with PUT**: the object as LXD has it, with the fields of `body` put in. LXD's PATCH of a group adds permissions instead of setting them (and 5.21 drops those it already has), so a group's permissions are now kept as given.
+- **Lists compared in any order**: LXD sorts some, such as a group's permissions; a course that gives them in another order no longer sees a change on each run.
 
 New in 0.1.3:
 
@@ -45,7 +50,7 @@ Known limits:
 
 - On an instance that exists, `image` is compared only when it is a fingerprint, not an alias.
 - The fleet source counts any error reading `/etc/ssh` of a virtual machine as an agent that does not answer: the host is then checked against `known_hosts`.
-- A `PATCH` without `config` makes LXD 5.21 fail (its handler panics); `lxd.object` sends an empty one. The bug is in LXD, not reported yet.
+- A `PATCH` of a group in LXD 5.21 drops the permissions it already has instead of keeping them; `lxd.object` uses PUT. The bug is in LXD, not reported yet.
 - Six advisories of the LXD daemon are listed in `.govulncheck-ignore`: they are in code of LXD's module that the plugin does not run.
 - The guides are not written yet (sidereal's backlog, B-30).
 
@@ -139,7 +144,7 @@ Inside instances, through LXD rather than SSH (for a virtual machine, `lxd-agent
 - `lxd.restore` and `lxd.exec` always count as changes; `lxd.exec_query`, for a command that only looks (such as `cloud-init status --wait`), never does.
 - A config key ending in `.address` asked as `auto`, such as a network's `ipv6.address`, is kept as the address LXD chose for it: setting `auto` again would make LXD choose another.
 
-`lxd.object` keeps any other object of the API that is created with POST, changed with PATCH and deleted with DELETE, such as network ACLs, forwards or zones. Only the fields of `body` (JSON) are compared:
+`lxd.object` keeps any other object of the API that is created with POST, changed with PUT and deleted with DELETE, such as network ACLs, forwards, zones or auth groups. Only the fields of `body` (JSON) are compared, lists in any order; a change sends the object as LXD has it, with the fields of `body` put in:
 
 ```python
     lxd.object(lx, path = "network-acls", name = "web",

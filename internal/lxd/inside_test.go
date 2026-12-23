@@ -1,6 +1,7 @@
 package lxd
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -157,6 +158,44 @@ func TestGenericCreateBody(t *testing.T) {
 	in.Create = "[1]"
 	if _, err := s.generic(t.Context(), in, false); kind(err) != "invalid_argument" {
 		t.Errorf("create_body [1]: %v", err)
+	}
+}
+
+// A list is the same in any order (LXD sorts the permissions of a group),
+// and a changed one replaces the old, as PUT does: LXD's PATCH of a group
+// adds permissions instead.
+func TestGenericLists(t *testing.T) {
+	f := insideFake()
+	f.objects["/1.0/auth/groups/g"] = map[string]any{"name": "g", "identities": map[string]any{"tls": []any{"fp"}},
+		"permissions": []any{map[string]any{"entitlement": "a", "url": "/1.0"}, map[string]any{"entitlement": "b", "url": "/1.0"}}}
+	s := newSession(t, f, "")
+	in := genericIn{Path: "auth/groups", Name: "g", Body: `{"permissions": [{"entitlement": "b", "url": "/1.0"}, {"entitlement": "a", "url": "/1.0"}]}`, State: "present"}
+	if p, err := s.generic(t.Context(), in, true); err != nil || p.Changed {
+		t.Errorf("same list in another order: %+v, %v", p, err)
+	}
+	in.Body = `{"permissions": [{"entitlement": "c", "url": "/1.0"}]}`
+	if p, err := s.generic(t.Context(), in, true); err != nil || !p.Changed {
+		t.Fatalf("change: %+v, %v", p, err)
+	}
+	got := f.look("/1.0/auth/groups/g")
+	if fmt.Sprint(got["permissions"]) != "[map[entitlement:c url:/1.0]]" || got["identities"] == nil {
+		t.Errorf("after the change: %v", got)
+	}
+	for _, c := range []struct {
+		want, have string
+		ok         bool
+	}{
+		{`[1, 1, 2]`, `[2, 1, 1]`, true},
+		{`[1, 1]`, `[1, 2]`, false},
+		{`[1]`, `[1, 1]`, false},
+		{`[1]`, `{}`, false},
+	} {
+		var w, h any
+		_ = json.Unmarshal([]byte(c.want), &w)
+		_ = json.Unmarshal([]byte(c.have), &h)
+		if subset(w, h) != c.ok {
+			t.Errorf("subset(%s, %s) != %v", c.want, c.have, c.ok)
+		}
 	}
 }
 

@@ -241,26 +241,6 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		maps.Copy(o, body)
 		f.objects[path] = o
 		ok(nil)
-	case http.MethodPatch:
-		if !exists {
-			fail(http.StatusNotFound, "Not Found")
-			return
-		}
-		if _, given := body["config"]; !given && o["config"] != nil {
-			fail(http.StatusInternalServerError, "LXD panics on a PATCH without config")
-			return
-		}
-		for k, v := range body {
-			if m, isMap := v.(map[string]any); isMap {
-				if have, _ := o[k].(map[string]any); have != nil {
-					maps.Copy(have, m)
-					continue
-				}
-			}
-			o[k] = v
-		}
-		f.objects[path] = o
-		ok(nil)
 	case http.MethodDelete:
 		if !exists {
 			fail(http.StatusNotFound, "Not Found")
