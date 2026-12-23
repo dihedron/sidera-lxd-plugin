@@ -3,7 +3,7 @@ package lxd
 import (
 	"testing"
 
-	"github.com/dihedron/sidereal-lxd-plugin/pkg/metadata"
+	"github.com/dihedron/sidera-lxd-plugin/pkg/metadata"
 )
 
 func TestPlugin(t *testing.T) {

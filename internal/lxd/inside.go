@@ -13,7 +13,7 @@ import (
 
 	lxdclient "github.com/canonical/lxd/client"
 	"github.com/canonical/lxd/shared/api"
-	"github.com/dihedron/sidereal/pkg/sdk"
+	"github.com/dihedron/sidera/pkg/sdk"
 )
 
 // owned reads an instance the course acts on: it must exist and, with an
@@ -30,10 +30,10 @@ func (s *session) owned(ctx context.Context, name string) error {
 }
 
 type snapshotIn struct {
-	Instance string `sidereal:"instance,required"`
-	Name     string `sidereal:"name,required"`
-	State    string `sidereal:"state,enum=present|absent,default=present" doc:"present or absent"`
-	Stateful bool   `sidereal:"stateful" doc:"keep the memory of a running instance too"`
+	Instance string `sidera:"instance,required"`
+	Name     string `sidera:"name,required"`
+	State    string `sidera:"state,enum=present|absent,default=present" doc:"present or absent"`
+	Stateful bool   `sidera:"stateful" doc:"keep the memory of a running instance too"`
 }
 
 func (s *session) snapshot(ctx context.Context, in snapshotIn, write bool) (sdk.Plan[objectOut], error) {
@@ -68,8 +68,8 @@ func (s *session) snapshot(ctx context.Context, in snapshotIn, write bool) (sdk.
 }
 
 type restoreIn struct {
-	Instance string `sidereal:"instance,required"`
-	Snapshot string `sidereal:"snapshot,required"`
+	Instance string `sidera:"instance,required"`
+	Snapshot string `sidera:"snapshot,required"`
 }
 
 type doneOut struct{}
@@ -92,21 +92,21 @@ func restore(ctx sdk.Ctx, s *session, in restoreIn, _ sdk.Plan[doneOut]) (doneOu
 }
 
 type execIn struct {
-	Instance  string                `sidereal:"instance,required"`
-	Argv      []string              `sidereal:"argv,required" doc:"the command and its arguments; no shell, unless argv names one"`
-	Env       map[string]string     `sidereal:"env" doc:"environment variables"`
-	SecretEnv map[string]sdk.Secret `sidereal:"secret_env" doc:"environment variables whose values are secrets"`
-	User      *int                  `sidereal:"user" doc:"the uid to run as (default 0)"`
-	Group     *int                  `sidereal:"group" doc:"the gid to run as (default 0)"`
-	Cwd       string                `sidereal:"cwd" doc:"the directory to run in"`
-	MaxOutput int                   `sidereal:"max_output,default=1048576" doc:"bytes kept of stdout and of stderr each; beyond, truncated is set"`
+	Instance  string                `sidera:"instance,required"`
+	Argv      []string              `sidera:"argv,required" doc:"the command and its arguments; no shell, unless argv names one"`
+	Env       map[string]string     `sidera:"env" doc:"environment variables"`
+	SecretEnv map[string]sdk.Secret `sidera:"secret_env" doc:"environment variables whose values are secrets"`
+	User      *int                  `sidera:"user" doc:"the uid to run as (default 0)"`
+	Group     *int                  `sidera:"group" doc:"the gid to run as (default 0)"`
+	Cwd       string                `sidera:"cwd" doc:"the directory to run in"`
+	MaxOutput int                   `sidera:"max_output,default=1048576" doc:"bytes kept of stdout and of stderr each; beyond, truncated is set"`
 }
 
 type execOut struct {
-	RC        int    `sidereal:"rc" doc:"the exit status"`
-	Stdout    string `sidereal:"stdout"`
-	Stderr    string `sidereal:"stderr"`
-	Truncated bool   `sidereal:"truncated" doc:"stdout or stderr was longer than max_output"`
+	RC        int    `sidera:"rc" doc:"the exit status"`
+	Stdout    string `sidera:"stdout"`
+	Stderr    string `sidera:"stderr"`
+	Truncated bool   `sidera:"truncated" doc:"stdout or stderr was longer than max_output"`
 }
 
 // execQuery runs a command that only looks: its plan changes nothing.
@@ -214,20 +214,20 @@ func (s *session) logfile(ctx context.Context, instance, log string, limit int) 
 }
 
 type filePutIn struct {
-	Instance   string     `sidereal:"instance,required"`
-	Path       string     `sidereal:"path,required" doc:"an absolute path in the instance"`
-	Data       *string    `sidereal:"data" doc:"the content"`
-	SecretData sdk.Secret `sidereal:"secret_data" doc:"the content, when it is a secret: no diff shows it"`
-	Mode       string     `sidereal:"mode,default=0644" doc:"octal"`
-	UID        int        `sidereal:"uid"`
-	GID        int        `sidereal:"gid"`
+	Instance   string     `sidera:"instance,required"`
+	Path       string     `sidera:"path,required" doc:"an absolute path in the instance"`
+	Data       *string    `sidera:"data" doc:"the content"`
+	SecretData sdk.Secret `sidera:"secret_data" doc:"the content, when it is a secret: no diff shows it"`
+	Mode       string     `sidera:"mode,default=0644" doc:"octal"`
+	UID        int        `sidera:"uid"`
+	GID        int        `sidera:"gid"`
 }
 
 type fileOut struct {
-	Content string `sidereal:"content" doc:"the content (empty from file_put)"`
-	Mode    string `sidereal:"mode" doc:"octal"`
-	UID     int    `sidereal:"uid"`
-	GID     int    `sidereal:"gid"`
+	Content string `sidera:"content" doc:"the content (empty from file_put)"`
+	Mode    string `sidera:"mode" doc:"octal"`
+	UID     int    `sidera:"uid"`
+	GID     int    `sidera:"gid"`
 }
 
 func (s *session) filePut(ctx context.Context, in filePutIn, write bool) (sdk.Plan[fileOut], error) {
@@ -288,9 +288,9 @@ func (s *session) filePut(ctx context.Context, in filePutIn, write bool) (sdk.Pl
 }
 
 type fileGetIn struct {
-	Instance string `sidereal:"instance,required"`
-	Path     string `sidereal:"path,required" doc:"an absolute path in the instance"`
-	MaxBytes int    `sidereal:"max_bytes,default=1048576" doc:"a longer file is an error"`
+	Instance string `sidera:"instance,required"`
+	Path     string `sidera:"path,required" doc:"an absolute path in the instance"`
+	MaxBytes int    `sidera:"max_bytes,default=1048576" doc:"a longer file is an error"`
 }
 
 func fileGet(ctx sdk.Ctx, s *session, in fileGetIn) (fileOut, error) {

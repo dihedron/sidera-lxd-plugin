@@ -20,13 +20,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dihedron/sidereal/pkg/sdk"
-	"github.com/dihedron/sidereal/pkg/sdk/sdktest"
+	"github.com/dihedron/sidera/pkg/sdk"
+	"github.com/dihedron/sidera/pkg/sdk/sdktest"
 	"golang.org/x/crypto/ssh"
 )
 
 // labProject is the only project the lab tests make, use and remove.
-const labProject = "sidereal-plugin-test"
+const labProject = "sidera-plugin-test"
 
 // lxc runs the lxc command of the machine, for what the plugin cannot do yet.
 func lxc(t *testing.T, args ...string) string {
@@ -44,7 +44,7 @@ func labSetup(t *testing.T) {
 	if _, err := exec.LookPath("lxc"); err != nil {
 		t.Skip("no lxc")
 	}
-	lxc(t, "project", "create", labProject, "-c", "user.sidereal-plugin-test=yes", "-c", "features.images=false")
+	lxc(t, "project", "create", labProject, "-c", "user.sidera-plugin-test=yes", "-c", "features.images=false")
 	t.Cleanup(func() { _ = exec.Command("lxc", "project", "delete", labProject).Run() })
 }
 
@@ -52,7 +52,7 @@ func labSetup(t *testing.T) {
 func TestLabSocket(t *testing.T) {
 	labSetup(t)
 
-	s, err := connect(t.Context(), connectIn{Project: labProject, Owner: "user.sidereal-plugin-test"})
+	s, err := connect(t.Context(), connectIn{Project: labProject, Owner: "user.sidera-plugin-test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestLabSocket(t *testing.T) {
 	ctx := sdk.Ctx{Context: t.Context()}
 	out, err := info(ctx, s, infoIn{Kind: "project", Name: labProject})
 	var p struct{ Config map[string]string }
-	if err != nil || !out.Exists || json.Unmarshal([]byte(out.JSON), &p) != nil || p.Config["user.sidereal-plugin-test"] != "yes" {
+	if err != nil || !out.Exists || json.Unmarshal([]byte(out.JSON), &p) != nil || p.Config["user.sidera-plugin-test"] != "yes" {
 		t.Errorf("%+v, %v", out, err)
 	}
 	if out, err := info(ctx, s, infoIn{Kind: "instance", Name: "nosuch"}); err != nil || out.Exists {
@@ -143,9 +143,9 @@ func TestLabHTTPS(t *testing.T) {
 func TestLabObjects(t *testing.T) {
 	labSetup(t)
 	const (
-		pool   = "sidereal-plugin-test"
+		pool   = "sidera-plugin-test"
 		bridge = "sptest0"
-		sub    = "sidereal-plugin-test-p"
+		sub    = "sidera-plugin-test-p"
 	)
 	t.Cleanup(func() {
 		for _, args := range [][]string{
@@ -158,7 +158,7 @@ func TestLabObjects(t *testing.T) {
 			_ = exec.Command("lxc", args...).Run()
 		}
 	})
-	lx := `lxd.connect(project = "` + labProject + `", owner = "user.sidereal-plugin-test")`
+	lx := `lxd.connect(project = "` + labProject + `", owner = "user.sidera-plugin-test")`
 	for _, call := range []string{
 		`lxd.project(%[1]s, name = "` + sub + `", config = {"limits.cpu": "2"}, features = {"images": False})`,
 		`lxd.project(%[1]s, name = "` + sub + `", config = {"limits.cpu": "4"}, description = "four")`,
@@ -182,12 +182,12 @@ func TestLabObjects(t *testing.T) {
 	// What the course does not own is neither changed nor deleted.
 	lxc(t, "profile", "create", "theirs", "--project", labProject)
 	t.Cleanup(func() { _ = exec.Command("lxc", "profile", "delete", "theirs", "--project", labProject).Run() })
-	s, err := connect(t.Context(), connectIn{Project: labProject, Owner: "user.sidereal-plugin-test"})
+	s, err := connect(t.Context(), connectIn{Project: labProject, Owner: "user.sidera-plugin-test"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = disconnect(context.Background(), s) }()
-	if _, err := s.reconcile(t.Context(), profileIn{Name: "theirs", State: "absent"}.want(), true); err == nil || !strings.Contains(err.Error(), "lacks user.sidereal-plugin-test=yes") {
+	if _, err := s.reconcile(t.Context(), profileIn{Name: "theirs", State: "absent"}.want(), true); err == nil || !strings.Contains(err.Error(), "lacks user.sidera-plugin-test=yes") {
 		t.Errorf("deleting a profile the course does not own: %v", err)
 	}
 }
@@ -198,7 +198,7 @@ func TestLabObjects(t *testing.T) {
 // the machine has, if it has one.
 func TestLabInstance(t *testing.T) {
 	labSetup(t)
-	const pool = "sidereal-plugin-test"
+	const pool = "sidera-plugin-test"
 	vm := ""
 	for _, line := range strings.Split(lxc(t, "image", "list", "--project", "default", "-f", "csv", "-c", "ftd"), "\n") {
 		if f := strings.Split(line, ","); len(f) == 3 && f[1] == "VIRTUAL-MACHINE" && strings.HasPrefix(f[2], "Alpine") {
@@ -215,7 +215,7 @@ func TestLabInstance(t *testing.T) {
 			_ = exec.Command("lxc", args...).Run()
 		}
 	})
-	lx := `lxd.connect(project = "` + labProject + `", owner = "user.sidereal-plugin-test")`
+	lx := `lxd.connect(project = "` + labProject + `", owner = "user.sidera-plugin-test")`
 	calls := []string{
 		`lxd.storage_pool(%[1]s, name = "` + pool + `", driver = "dir")`,
 		`lxd.profile(%[1]s, name = "sptest", devices = {"root": {"type": "disk", "path": "/", "pool": "` + pool + `", "size": "4GiB"}})`,
@@ -246,7 +246,7 @@ func TestLabInstance(t *testing.T) {
 // machine has an Alpine image for one.
 func TestLabInside(t *testing.T) {
 	labSetup(t)
-	const pool = "sidereal-plugin-test"
+	const pool = "sidera-plugin-test"
 	vm := ""
 	for _, line := range strings.Split(lxc(t, "image", "list", "--project", "default", "-f", "csv", "-c", "ftd"), "\n") {
 		if f := strings.Split(line, ","); len(f) == 3 && f[1] == "VIRTUAL-MACHINE" && strings.HasPrefix(f[2], "Alpine") {
@@ -265,7 +265,7 @@ func TestLabInside(t *testing.T) {
 		}
 	})
 	t.Setenv("LXD_PLUGIN_TEST_TOKEN", "s3cret")
-	lx := `lxd.connect(project = "` + labProject + `", owner = "user.sidereal-plugin-test")`
+	lx := `lxd.connect(project = "` + labProject + `", owner = "user.sidera-plugin-test")`
 	for _, call := range []string{
 		`lxd.storage_pool(%[1]s, name = "` + pool + `", driver = "dir")`,
 		`lxd.profile(%[1]s, name = "sptest", devices = {"root": {"type": "disk", "path": "/", "pool": "` + pool + `", "size": "4GiB"}})`,
@@ -280,7 +280,7 @@ func TestLabInside(t *testing.T) {
 		sdktest.Idempotent(t, Plugin(), sdktest.Shell{}, fmt.Sprintf(call, lx))
 	}
 
-	s, err := connect(t.Context(), connectIn{Project: labProject, Owner: "user.sidereal-plugin-test"})
+	s, err := connect(t.Context(), connectIn{Project: labProject, Owner: "user.sidera-plugin-test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +322,7 @@ func TestLabInside(t *testing.T) {
 // LXD: no known_hosts, no trust on first use.
 func TestLabFleet(t *testing.T) {
 	labSetup(t)
-	const pool, network = "sidereal-plugin-test", "sptest-net"
+	const pool, network = "sidera-plugin-test", "sptest-net"
 	t.Cleanup(func() {
 		for _, args := range [][]string{
 			{"delete", "-f", "fc1", "--project", labProject},
@@ -335,7 +335,7 @@ func TestLabFleet(t *testing.T) {
 	lxc(t, "storage", "create", pool, "dir")
 	lxc(t, "network", "create", network, "ipv4.address=10.245.0.1/24", "ipv4.nat=true", "ipv6.address=none")
 	lxc(t, "launch", "images:alpine/3.23", "fc1", "--project", labProject, "--storage", pool, "--network", network,
-		"-c", "user.sidereal-plugin-test=yes", "-c", "user.sidereal.user=deploy", "-c", "user.sidereal.groups=lab")
+		"-c", "user.sidera-plugin-test=yes", "-c", "user.sidera.user=deploy", "-c", "user.sidera.groups=lab")
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -348,7 +348,7 @@ func TestLabFleet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := fleetIn{Project: labProject, Select: "user.sidereal-plugin-test", HostKeys: true}
+	in := fleetIn{Project: labProject, Select: "user.sidera-plugin-test", HostKeys: true}
 	var f *sdk.Fleet
 	for deadline := time.Now().Add(time.Minute); ; time.Sleep(2 * time.Second) {
 		if f, err = list(t.Context(), in); err == nil || time.Now().After(deadline) {

@@ -12,18 +12,18 @@ import (
 
 	lxdclient "github.com/canonical/lxd/client"
 	"github.com/canonical/lxd/shared/api"
-	"github.com/dihedron/sidereal/pkg/sdk"
+	"github.com/dihedron/sidera/pkg/sdk"
 )
 
 // The config keys an instance may carry to say how it is reached and
-// grouped (spec §4.4 of sidereal-lxd-plugin.md).
+// grouped (spec §4.4 of sidera-lxd-plugin.md).
 const (
-	keyAddress = "user.sidereal.address"
-	keyPort    = "user.sidereal.port"
-	keyUser    = "user.sidereal.user"
-	keyBecome  = "user.sidereal.become"
-	keyGroups  = "user.sidereal.groups"
-	keyVar     = "user.sidereal.var."
+	keyAddress = "user.sidera.address"
+	keyPort    = "user.sidera.port"
+	keyUser    = "user.sidera.user"
+	keyBecome  = "user.sidera.become"
+	keyGroups  = "user.sidera.groups"
+	keyVar     = "user.sidera.var."
 	sshDir     = "/etc/ssh"
 	maxKeyFile = 16 << 10
 )
@@ -31,17 +31,17 @@ const (
 var identifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 
 type fleetIn struct {
-	Socket     string     `sidereal:"socket" doc:"the Unix socket of a local LXD; default: the snap's, then /var/lib/lxd/unix.socket"`
-	URL        string     `sidereal:"url" doc:"https://HOST:PORT of a remote LXD, instead of the socket"`
-	ClientCert sdk.Secret `sidereal:"client_cert" doc:"PEM certificate the remote LXD trusts"`
-	ClientKey  sdk.Secret `sidereal:"client_key" doc:"its PEM private key"`
-	ServerCert sdk.Secret `sidereal:"server_cert" doc:"PEM certificate of the remote LXD: the only one accepted"`
-	Project    string     `sidereal:"project,default=default" doc:"the project whose instances are hosts"`
-	Select     string     `sidereal:"select" doc:"a config key, such as user.sidereal-lab: only the instances where it is yes are hosts; default: every instance"`
-	Status     []string   `sidereal:"status" doc:"the statuses of the instances that are hosts; default: Running"`
-	User       string     `sidereal:"user" doc:"the login user of every host, unless the instance sets user.sidereal.user"`
-	Become     string     `sidereal:"become" doc:"sudo or doas for every host, unless the instance sets user.sidereal.become"`
-	HostKeys   bool       `sidereal:"host_keys,default=true" doc:"read each running instance's /etc/ssh/ssh_host_*_key.pub through LXD, so that SSH checks them strictly"`
+	Socket     string     `sidera:"socket" doc:"the Unix socket of a local LXD; default: the snap's, then /var/lib/lxd/unix.socket"`
+	URL        string     `sidera:"url" doc:"https://HOST:PORT of a remote LXD, instead of the socket"`
+	ClientCert sdk.Secret `sidera:"client_cert" doc:"PEM certificate the remote LXD trusts"`
+	ClientKey  sdk.Secret `sidera:"client_key" doc:"its PEM private key"`
+	ServerCert sdk.Secret `sidera:"server_cert" doc:"PEM certificate of the remote LXD: the only one accepted"`
+	Project    string     `sidera:"project,default=default" doc:"the project whose instances are hosts"`
+	Select     string     `sidera:"select" doc:"a config key, such as user.sidera-lab: only the instances where it is yes are hosts; default: every instance"`
+	Status     []string   `sidera:"status" doc:"the statuses of the instances that are hosts; default: Running"`
+	User       string     `sidera:"user" doc:"the login user of every host, unless the instance sets user.sidera.user"`
+	Become     string     `sidera:"become" doc:"sudo or doas for every host, unless the instance sets user.sidera.become"`
+	HostKeys   bool       `sidera:"host_keys,default=true" doc:"read each running instance's /etc/ssh/ssh_host_*_key.pub through LXD, so that SSH checks them strictly"`
 }
 
 // list is the fleet source: one host per instance of the project.
@@ -199,7 +199,7 @@ func (s *session) hostKeys(ctx context.Context, inst api.Instance) (string, erro
 		}
 		key := strings.TrimSpace(string(file.content))
 		if strings.HasPrefix(key, "ssh-dss ") {
-			continue // DSA: OpenSSH no longer offers it, and sidereal does not parse it
+			continue // DSA: OpenSSH no longer offers it, and sidera does not parse it
 		}
 		keys = append(keys, key)
 	}

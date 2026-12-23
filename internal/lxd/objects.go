@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/canonical/lxd/shared/api"
-	"github.com/dihedron/sidereal/pkg/sdk"
+	"github.com/dihedron/sidera/pkg/sdk"
 )
 
 // want is what a course asks of one object: a project, network, storage pool,

@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/canonical/lxd/shared/api"
-	"github.com/dihedron/sidereal/pkg/sdk"
+	"github.com/dihedron/sidera/pkg/sdk"
 )
 
 // collections are the paths of the kinds of object info reads.
@@ -22,18 +22,18 @@ var collections = map[string]string{
 }
 
 type infoIn struct {
-	Kind string `sidereal:"kind,required,enum=project|network|storage_pool|storage_volume|profile|instance"`
-	Name string `sidereal:"name,required"`
-	Pool string `sidereal:"pool" doc:"the storage pool, for a storage_volume"`
+	Kind string `sidera:"kind,required,enum=project|network|storage_pool|storage_volume|profile|instance"`
+	Name string `sidera:"name,required"`
+	Pool string `sidera:"pool" doc:"the storage pool, for a storage_volume"`
 }
 
 type queryIn struct {
-	Path string `sidereal:"path,required" doc:"an API path such as /1.0/resources; read with GET in the endpoint's project"`
+	Path string `sidera:"path,required" doc:"an API path such as /1.0/resources; read with GET in the endpoint's project"`
 }
 
 type objectOut struct {
-	Exists bool   `sidereal:"exists"`
-	JSON   string `sidereal:"json" doc:"the object as LXD gives it, for json.decode"`
+	Exists bool   `sidera:"exists"`
+	JSON   string `sidera:"json" doc:"the object as LXD gives it, for json.decode"`
 }
 
 func info(ctx sdk.Ctx, s *session, in infoIn) (objectOut, error) {

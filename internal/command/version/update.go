@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/dihedron/sidereal/pkg/semver"
+	"github.com/dihedron/sidera/pkg/semver"
 )
 
 // maxAnswer bounds the answer: the one for 3.2.0, with its 39 assets, is 68 KB.
@@ -17,7 +17,7 @@ const maxAnswer = 1 << 20
 
 // releaseURL and timeout are variables for the tests.
 var (
-	releaseURL = "https://api.github.com/repos/dihedron/sidereal-lxd-plugin/releases/latest"
+	releaseURL = "https://api.github.com/repos/dihedron/sidera-lxd-plugin/releases/latest"
 	timeout    = 5 * time.Second
 )
 
@@ -31,7 +31,7 @@ func latest(ctx context.Context) (semver.Version, error) {
 		return semver.Version{}, fmt.Errorf("update check: %w", err)
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "sidereal-lxd")
+	req.Header.Set("User-Agent", "sidera-lxd")
 	client := &http.Client{
 		Timeout:       timeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },

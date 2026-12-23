@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dihedron/sidereal/pkg/sdk"
+	"github.com/dihedron/sidera/pkg/sdk"
 )
 
 // fleetFake has a running container with keys, a running VM without, a
@@ -13,9 +13,9 @@ import (
 func fleetFake() *fake {
 	f := newFake()
 	f.objects["/1.0/instances/c1"] = map[string]any{"status_code": 103, "type": "container", "architecture": "x86_64", "profiles": []string{"default", "web"},
-		"expanded_config": map[string]string{"user.lab": "yes", "user.sidereal.groups": "db, web,", "user.sidereal.var.env": "prod", "image.os": "Alpine", "image.release": "3.20"}}
+		"expanded_config": map[string]string{"user.lab": "yes", "user.sidera.groups": "db, web,", "user.sidera.var.env": "prod", "image.os": "Alpine", "image.release": "3.20"}}
 	f.objects["/1.0/instances/v1"] = map[string]any{"status_code": 103, "type": "virtual-machine", "architecture": "x86_64", "profiles": []string{"default"},
-		"expanded_config": map[string]string{"user.lab": "yes", "user.sidereal.user": "root", "user.sidereal.port": "2222", "user.sidereal.become": "doas"}}
+		"expanded_config": map[string]string{"user.lab": "yes", "user.sidera.user": "root", "user.sidera.port": "2222", "user.sidera.become": "doas"}}
 	f.objects["/1.0/instances/s1"] = map[string]any{"status_code": 102, "type": "container", "expanded_config": map[string]string{"user.lab": "yes"}}
 	f.objects["/1.0/instances/x1"] = map[string]any{"status_code": 103, "type": "container"}
 	f.dirs["/1.0/instances/c1:/etc/ssh"] = true
@@ -70,7 +70,7 @@ func TestFleetSource(t *testing.T) {
 	if _, err := list(t.Context(), in); kind(err) != "precondition" || !strings.Contains(err.Error(), "instance s1: no global IPv4") {
 		t.Errorf("stopped: %v", err)
 	}
-	f.objects["/1.0/instances/s1"].(map[string]any)["expanded_config"] = map[string]string{"user.sidereal.address": "s1.lab"}
+	f.objects["/1.0/instances/s1"].(map[string]any)["expanded_config"] = map[string]string{"user.sidera.address": "s1.lab"}
 	if got, err := list(t.Context(), in); err != nil || len(got.Hosts) != 1 || got.Hosts[0].Address != "s1.lab" {
 		t.Errorf("stopped with an address: %+v %v", got, err)
 	}
@@ -78,10 +78,10 @@ func TestFleetSource(t *testing.T) {
 
 func TestFleetSourceRefusals(t *testing.T) {
 	for key, want := range map[string]string{
-		"user.sidereal.port=0":           `user.sidereal.port "0": want a port`,
-		"user.sidereal.port=ssh":         `user.sidereal.port "ssh": want a port`,
-		"user.sidereal.var.a-b=1":        "must be an identifier",
-		"user.sidereal.var.lxd_os=Linux": "the plugin's",
+		"user.sidera.port=0":           `user.sidera.port "0": want a port`,
+		"user.sidera.port=ssh":         `user.sidera.port "ssh": want a port`,
+		"user.sidera.var.a-b=1":        "must be an identifier",
+		"user.sidera.var.lxd_os=Linux": "the plugin's",
 	} {
 		f := fleetFake()
 		k, v, _ := strings.Cut(key, "=")

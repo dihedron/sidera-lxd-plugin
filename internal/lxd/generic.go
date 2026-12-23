@@ -11,17 +11,17 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/dihedron/sidereal/pkg/sdk"
+	"github.com/dihedron/sidera/pkg/sdk"
 )
 
 type genericIn struct {
-	Path string `sidereal:"path,required" doc:"a collection of the API, under /1.0, such as network-acls or networks/lxdbr0/forwards"`
-	Name string `sidereal:"name,required" doc:"the name of the object, the last part of its path"`
-	Body string `sidereal:"body" doc:"the object as JSON, as json.encode gives it; only its fields are compared, and changed with PUT"`
+	Path string `sidera:"path,required" doc:"a collection of the API, under /1.0, such as network-acls or networks/lxdbr0/forwards"`
+	Name string `sidera:"name,required" doc:"the name of the object, the last part of its path"`
+	Body string `sidera:"body" doc:"the object as JSON, as json.encode gives it; only its fields are compared, and changed with PUT"`
 	// Create holds what an object takes only when it is made, and gives back
 	// under another name or not at all, such as the certificate of an identity.
-	Create string `sidereal:"create_body" doc:"fields sent only when the object is created, as JSON; never compared or changed"`
-	State  string `sidereal:"state,enum=present|absent,default=present" doc:"present or absent"`
+	Create string `sidera:"create_body" doc:"fields sent only when the object is created, as JSON; never compared or changed"`
+	State  string `sidera:"state,enum=present|absent,default=present" doc:"present or absent"`
 }
 
 // body reads the JSON object a course gives.

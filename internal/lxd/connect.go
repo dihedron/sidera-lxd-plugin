@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	lxdclient "github.com/canonical/lxd/client"
-	"github.com/dihedron/sidereal/pkg/sdk"
+	"github.com/dihedron/sidera/pkg/sdk"
 )
 
 // sockets are where LXD listens when the course names no socket: the snap's,
@@ -16,13 +16,13 @@ import (
 var sockets = []string{"/var/snap/lxd/common/lxd/unix.socket", "/var/lib/lxd/unix.socket"}
 
 type connectIn struct {
-	Socket     string     `sidereal:"socket" doc:"the Unix socket of a local LXD; default: the snap's, then /var/lib/lxd/unix.socket"`
-	URL        string     `sidereal:"url" doc:"https://HOST:PORT of a remote LXD, instead of the socket"`
-	ClientCert sdk.Secret `sidereal:"client_cert" doc:"PEM certificate the remote LXD trusts, such as secret(\"file:certs/client.crt\")"`
-	ClientKey  sdk.Secret `sidereal:"client_key" doc:"its PEM private key"`
-	ServerCert sdk.Secret `sidereal:"server_cert" doc:"PEM certificate of the remote LXD: the only one accepted"`
-	Project    string     `sidereal:"project,default=default" doc:"the project of every operation"`
-	Owner      string     `sidereal:"owner" doc:"a config key, such as user.managed-by-sidereal: set on what the plugin creates; what lacks it is never changed or deleted"`
+	Socket     string     `sidera:"socket" doc:"the Unix socket of a local LXD; default: the snap's, then /var/lib/lxd/unix.socket"`
+	URL        string     `sidera:"url" doc:"https://HOST:PORT of a remote LXD, instead of the socket"`
+	ClientCert sdk.Secret `sidera:"client_cert" doc:"PEM certificate the remote LXD trusts, such as secret(\"file:certs/client.crt\")"`
+	ClientKey  sdk.Secret `sidera:"client_key" doc:"its PEM private key"`
+	ServerCert sdk.Secret `sidera:"server_cert" doc:"PEM certificate of the remote LXD: the only one accepted"`
+	Project    string     `sidera:"project,default=default" doc:"the project of every operation"`
+	Owner      string     `sidera:"owner" doc:"a config key, such as user.managed-by-sidera: set on what the plugin creates; what lacks it is never changed or deleted"`
 }
 
 // session is one endpoint: a connection to one LXD, in one project.
@@ -57,7 +57,7 @@ func connect(ctx context.Context, in connectIn) (*session, error) {
 		if where, err = socket(in.Socket); err != nil {
 			return nil, err
 		}
-		if c, err = lxdclient.ConnectLXDUnixWithContext(ctx, where, &lxdclient.ConnectionArgs{UserAgent: "sidereal-lxd"}); err != nil {
+		if c, err = lxdclient.ConnectLXDUnixWithContext(ctx, where, &lxdclient.ConnectionArgs{UserAgent: "sidera-lxd"}); err != nil {
 			return nil, fmt.Errorf("lxd at %s: %w", where, err)
 		}
 	}
@@ -81,7 +81,7 @@ func remote(ctx context.Context, in connectIn) (lxdclient.InstanceServer, error)
 		TLSServerCert: string(in.ServerCert),
 		TLSClientCert: string(in.ClientCert),
 		TLSClientKey:  string(in.ClientKey),
-		UserAgent:     "sidereal-lxd",
+		UserAgent:     "sidera-lxd",
 	})
 	if err != nil {
 		// the client's errors name the URL and the TLS failure, never the key

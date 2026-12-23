@@ -14,22 +14,22 @@ import (
 	"time"
 
 	"github.com/canonical/lxd/shared/api"
-	"github.com/dihedron/sidereal/pkg/sdk"
+	"github.com/dihedron/sidera/pkg/sdk"
 )
 
 type instanceIn struct {
-	Name        string                       `sidereal:"name,required"`
-	State       string                       `sidereal:"state,enum=running|stopped|absent,default=running" doc:"running, stopped or absent; absent stops the instance first"`
-	Type        string                       `sidereal:"type,enum=container|virtual-machine,default=container" doc:"container or virtual-machine; only the creation sets it"`
-	Image       string                       `sidereal:"image" doc:"needed to create the instance: an alias or a fingerprint, on the server of the endpoint, on server, or after images:, ubuntu: or ubuntu-daily:, as images:alpine/3.20; only the creation uses it"`
-	Server      string                       `sidereal:"server" doc:"the image server, such as https://images.lxd.canonical.com"`
-	Protocol    string                       `sidereal:"protocol,enum=simplestreams|lxd,default=simplestreams" doc:"the protocol of server"`
-	Profiles    []string                     `sidereal:"profiles" doc:"the profiles, in order; unset keeps those there are (at creation: default)"`
-	Description *string                      `sidereal:"description" doc:"the description; unset keeps the one there is"`
-	Config      map[string]string            `sidereal:"config" doc:"config keys to set; the others stay as they are unless exact"`
-	Devices     map[string]map[string]string `sidereal:"devices" doc:"devices of the instance itself (not of its profiles) to set, each whole"`
-	Exact       bool                         `sidereal:"exact" doc:"remove the config keys and devices the course does not give, except the owner key and LXD's volatile.* and image.*"`
-	WaitAgent   bool                         `sidereal:"wait_agent" doc:"once running, wait until the instance answers: for a virtual machine, until lxd-agent is up, so that exec and files work"`
+	Name        string                       `sidera:"name,required"`
+	State       string                       `sidera:"state,enum=running|stopped|absent,default=running" doc:"running, stopped or absent; absent stops the instance first"`
+	Type        string                       `sidera:"type,enum=container|virtual-machine,default=container" doc:"container or virtual-machine; only the creation sets it"`
+	Image       string                       `sidera:"image" doc:"needed to create the instance: an alias or a fingerprint, on the server of the endpoint, on server, or after images:, ubuntu: or ubuntu-daily:, as images:alpine/3.20; only the creation uses it"`
+	Server      string                       `sidera:"server" doc:"the image server, such as https://images.lxd.canonical.com"`
+	Protocol    string                       `sidera:"protocol,enum=simplestreams|lxd,default=simplestreams" doc:"the protocol of server"`
+	Profiles    []string                     `sidera:"profiles" doc:"the profiles, in order; unset keeps those there are (at creation: default)"`
+	Description *string                      `sidera:"description" doc:"the description; unset keeps the one there is"`
+	Config      map[string]string            `sidera:"config" doc:"config keys to set; the others stay as they are unless exact"`
+	Devices     map[string]map[string]string `sidera:"devices" doc:"devices of the instance itself (not of its profiles) to set, each whole"`
+	Exact       bool                         `sidera:"exact" doc:"remove the config keys and devices the course does not give, except the owner key and LXD's volatile.* and image.*"`
+	WaitAgent   bool                         `sidera:"wait_agent" doc:"once running, wait until the instance answers: for a virtual machine, until lxd-agent is up, so that exec and files work"`
 }
 
 // remotes are the image servers a course may name by a prefix, as lxc does.
@@ -84,10 +84,10 @@ func (in instanceIn) want() want {
 // runs.
 // instanceOut is an instance and, when it runs, its addresses.
 type instanceOut struct {
-	Exists    bool                `sidereal:"exists"`
-	JSON      string              `sidereal:"json" doc:"the instance as LXD gives it, for json.decode"`
-	IPv4      string              `sidereal:"ipv4" doc:"its first global IPv4 address, by interface name; empty when it has none yet"`
-	Addresses map[string][]string `sidereal:"addresses" doc:"global addresses by interface, as the instance names them"`
+	Exists    bool                `sidera:"exists"`
+	JSON      string              `sidera:"json" doc:"the instance as LXD gives it, for json.decode"`
+	IPv4      string              `sidera:"ipv4" doc:"its first global IPv4 address, by interface name; empty when it has none yet"`
+	Addresses map[string][]string `sidera:"addresses" doc:"global addresses by interface, as the instance names them"`
 }
 
 func (s *session) instance(ctx context.Context, in instanceIn, write bool) (sdk.Plan[instanceOut], error) {

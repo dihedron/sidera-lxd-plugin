@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dihedron/sidereal/pkg/sdk"
-	"github.com/dihedron/sidereal/pkg/sdk/sdktest"
+	"github.com/dihedron/sidera/pkg/sdk"
+	"github.com/dihedron/sidera/pkg/sdk/sdktest"
 )
 
 // An instance goes through every state, twice each, through the engine.

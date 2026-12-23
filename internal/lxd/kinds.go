@@ -7,55 +7,55 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/dihedron/sidereal/pkg/sdk"
+	"github.com/dihedron/sidera/pkg/sdk"
 )
 
 type projectIn struct {
-	Name        string            `sidereal:"name,required"`
-	State       string            `sidereal:"state,enum=present|absent,default=present" doc:"present or absent"`
-	Exact       bool              `sidereal:"exact" doc:"remove the config keys the course does not give, except the owner key and LXD's volatile.*"`
-	Description *string           `sidereal:"description" doc:"the description; unset keeps the one there is"`
-	Config      map[string]string `sidereal:"config" doc:"config keys to set; the others stay as they are unless exact"`
-	Features    map[string]bool   `sidereal:"features" doc:"the features of the project, such as {\"images\": False}: only its creation sets them"`
+	Name        string            `sidera:"name,required"`
+	State       string            `sidera:"state,enum=present|absent,default=present" doc:"present or absent"`
+	Exact       bool              `sidera:"exact" doc:"remove the config keys the course does not give, except the owner key and LXD's volatile.*"`
+	Description *string           `sidera:"description" doc:"the description; unset keeps the one there is"`
+	Config      map[string]string `sidera:"config" doc:"config keys to set; the others stay as they are unless exact"`
+	Features    map[string]bool   `sidera:"features" doc:"the features of the project, such as {\"images\": False}: only its creation sets them"`
 }
 
 type networkIn struct {
-	Name        string            `sidereal:"name,required"`
-	State       string            `sidereal:"state,enum=present|absent,default=present" doc:"present or absent"`
-	Exact       bool              `sidereal:"exact" doc:"remove the config keys the course does not give, except the owner key and LXD's volatile.*"`
-	Description *string           `sidereal:"description" doc:"the description; unset keeps the one there is"`
-	Config      map[string]string `sidereal:"config" doc:"config keys to set; the others stay as they are unless exact"`
-	Type        string            `sidereal:"type" doc:"bridge, macvlan, sriov, ovn or physical; only the creation sets it (LXD's default: bridge)"`
+	Name        string            `sidera:"name,required"`
+	State       string            `sidera:"state,enum=present|absent,default=present" doc:"present or absent"`
+	Exact       bool              `sidera:"exact" doc:"remove the config keys the course does not give, except the owner key and LXD's volatile.*"`
+	Description *string           `sidera:"description" doc:"the description; unset keeps the one there is"`
+	Config      map[string]string `sidera:"config" doc:"config keys to set; the others stay as they are unless exact"`
+	Type        string            `sidera:"type" doc:"bridge, macvlan, sriov, ovn or physical; only the creation sets it (LXD's default: bridge)"`
 }
 
 type storagePoolIn struct {
-	Name        string            `sidereal:"name,required"`
-	State       string            `sidereal:"state,enum=present|absent,default=present" doc:"present or absent"`
-	Exact       bool              `sidereal:"exact" doc:"remove the config keys the course does not give, except the owner key and LXD's volatile.*"`
-	Description *string           `sidereal:"description" doc:"the description; unset keeps the one there is"`
-	Config      map[string]string `sidereal:"config" doc:"config keys to set; the others stay as they are unless exact"`
-	Driver      string            `sidereal:"driver" doc:"dir, zfs, btrfs, lvm, ceph...; needed to create the pool, and only the creation sets it"`
-	Source      string            `sidereal:"source" doc:"the disk, partition or directory of the pool; only the creation sets it"`
+	Name        string            `sidera:"name,required"`
+	State       string            `sidera:"state,enum=present|absent,default=present" doc:"present or absent"`
+	Exact       bool              `sidera:"exact" doc:"remove the config keys the course does not give, except the owner key and LXD's volatile.*"`
+	Description *string           `sidera:"description" doc:"the description; unset keeps the one there is"`
+	Config      map[string]string `sidera:"config" doc:"config keys to set; the others stay as they are unless exact"`
+	Driver      string            `sidera:"driver" doc:"dir, zfs, btrfs, lvm, ceph...; needed to create the pool, and only the creation sets it"`
+	Source      string            `sidera:"source" doc:"the disk, partition or directory of the pool; only the creation sets it"`
 }
 
 type storageVolumeIn struct {
-	Pool        string            `sidereal:"pool,required" doc:"the storage pool"`
-	Name        string            `sidereal:"name,required"`
-	State       string            `sidereal:"state,enum=present|absent,default=present" doc:"present or absent"`
-	Exact       bool              `sidereal:"exact" doc:"remove the config keys the course does not give, except the owner key and LXD's volatile.*"`
-	Description *string           `sidereal:"description" doc:"the description; unset keeps the one there is"`
-	Config      map[string]string `sidereal:"config" doc:"config keys to set; the others stay as they are unless exact"`
-	ContentType string            `sidereal:"content_type,enum=filesystem|block,default=filesystem" doc:"filesystem or block; only the creation sets it"`
-	Size        string            `sidereal:"size" doc:"the size, such as 10GiB: the config key size"`
+	Pool        string            `sidera:"pool,required" doc:"the storage pool"`
+	Name        string            `sidera:"name,required"`
+	State       string            `sidera:"state,enum=present|absent,default=present" doc:"present or absent"`
+	Exact       bool              `sidera:"exact" doc:"remove the config keys the course does not give, except the owner key and LXD's volatile.*"`
+	Description *string           `sidera:"description" doc:"the description; unset keeps the one there is"`
+	Config      map[string]string `sidera:"config" doc:"config keys to set; the others stay as they are unless exact"`
+	ContentType string            `sidera:"content_type,enum=filesystem|block,default=filesystem" doc:"filesystem or block; only the creation sets it"`
+	Size        string            `sidera:"size" doc:"the size, such as 10GiB: the config key size"`
 }
 
 type profileIn struct {
-	Name        string                       `sidereal:"name,required"`
-	State       string                       `sidereal:"state,enum=present|absent,default=present" doc:"present or absent"`
-	Exact       bool                         `sidereal:"exact" doc:"remove the config keys and devices the course does not give, except the owner key and LXD's volatile.*"`
-	Description *string                      `sidereal:"description" doc:"the description; unset keeps the one there is"`
-	Config      map[string]string            `sidereal:"config" doc:"config keys to set; the others stay as they are unless exact"`
-	Devices     map[string]map[string]string `sidereal:"devices" doc:"devices to set, each whole, such as {\"root\": {\"type\": \"disk\", \"path\": \"/\", \"pool\": \"default\"}}"`
+	Name        string                       `sidera:"name,required"`
+	State       string                       `sidera:"state,enum=present|absent,default=present" doc:"present or absent"`
+	Exact       bool                         `sidera:"exact" doc:"remove the config keys and devices the course does not give, except the owner key and LXD's volatile.*"`
+	Description *string                      `sidera:"description" doc:"the description; unset keeps the one there is"`
+	Config      map[string]string            `sidera:"config" doc:"config keys to set; the others stay as they are unless exact"`
+	Devices     map[string]map[string]string `sidera:"devices" doc:"devices to set, each whole, such as {\"root\": {\"type\": \"disk\", \"path\": \"/\", \"pool\": \"default\"}}"`
 }
 
 func (in projectIn) want() want {

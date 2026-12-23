@@ -26,7 +26,7 @@ func TestRun(t *testing.T) {
 		{[]string{"nosuch"}, 3},
 		{[]string{"version", "--nosuch"}, 3},
 	} {
-		os.Args = append([]string{"sidereal-lxd"}, c.args...)
+		os.Args = append([]string{"sidera-lxd"}, c.args...)
 		os.Stdout, os.Stderr = null, null
 		got := run()
 		os.Stdout, os.Stderr = stdout, stderr

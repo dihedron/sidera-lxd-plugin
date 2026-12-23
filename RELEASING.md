@@ -23,7 +23,7 @@ You need admin rights on the repository, and `gh` logged in (`gh auth login`).
 
    It asks you to confirm the repository and to choose a passphrase of at least 16 characters. Then it makes the key in a keyring of its own, sets both secrets, and writes the public key to `packaging/signing-key.asc`.
 
-2. Move `~/sidereal-lxd-plugin-packaging-key` to offline storage, and put the passphrase in your password manager. The directory holds the private key and its revocation certificate. GitHub does not show secrets again, so these are the only copies you can read.
+2. Move `~/sidera-lxd-plugin-packaging-key` to offline storage, and put the passphrase in your password manager. The directory holds the private key and its revocation certificate. GitHub does not show secrets again, so these are the only copies you can read.
 
 3. Commit `packaging/signing-key.asc` to `main` through a pull request. The release fails if this file is missing or belongs to another key.
 
@@ -34,19 +34,19 @@ The key expires after 3 years. The script prints the commands that extend it.
 If the script stops after it made the key, for example because `gh` failed, do not run it again. Set the secrets from the backup; `gh` asks for the passphrase:
 
 ```bash
-gh secret set GPG_PRIVATE_KEY --repo dihedron/sidereal-lxd-plugin < ~/sidereal-lxd-plugin-packaging-key/private-key.asc
-gh secret set GPG_PASSPHRASE --repo dihedron/sidereal-lxd-plugin
+gh secret set GPG_PRIVATE_KEY --repo dihedron/sidera-lxd-plugin < ~/sidera-lxd-plugin-packaging-key/private-key.asc
+gh secret set GPG_PASSPHRASE --repo dihedron/sidera-lxd-plugin
 ```
 
 ### The SonarQube Cloud token
 
-1. Log in to [sonarcloud.io](https://sonarcloud.io) with GitHub, and import the repository `dihedron/sidereal-lxd-plugin` into the organization `dihedron`. The project key must be `dihedron_sidereal-lxd-plugin`, as in `sonar-project.properties`.
+1. Log in to [sonarcloud.io](https://sonarcloud.io) with GitHub, and import the repository `dihedron/sidera-lxd-plugin` into the organization `dihedron`. The project key must be `dihedron_sidera-lxd-plugin`, as in `sonar-project.properties`.
 2. In the project, under **Administration > Analysis Method**, turn **Automatic Analysis** off. CI does the analysis, and SonarQube Cloud refuses to have both.
 3. Under **My Account > Security**, generate a token and copy it. It is shown once.
 4. Set the secret; `gh` asks for the value, so that it does not end up in the history of your shell:
 
    ```bash
-   gh secret set SONAR_TOKEN --repo dihedron/sidereal-lxd-plugin
+   gh secret set SONAR_TOKEN --repo dihedron/sidera-lxd-plugin
    ```
 
 5. Run CI again on `main` and check that the step "Analyse with SonarQube Cloud" ran:
@@ -58,12 +58,12 @@ gh secret set GPG_PASSPHRASE --repo dihedron/sidereal-lxd-plugin
 ### Check
 
 ```bash
-gh secret list --repo dihedron/sidereal-lxd-plugin   # GPG_PASSPHRASE, GPG_PRIVATE_KEY, SONAR_TOKEN
+gh secret list --repo dihedron/sidera-lxd-plugin   # GPG_PASSPHRASE, GPG_PRIVATE_KEY, SONAR_TOKEN
 ```
 
 ## Every release
 
-1. Update the Status section of `README.md`: the version, the sidereal versions it works with, what is new, what to do before upgrading, and the known limits. Merge it to `main`.
+1. Update the Status section of `README.md`: the version, the sidera versions it works with, what is new, what to do before upgrading, and the known limits. Merge it to `main`.
 2. Check the build without publishing: `make snapshot`. The result is in `dist/`.
 3. Check that CI is green on the commit you are about to tag, and that you are on it:
 

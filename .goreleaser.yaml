@@ -4,7 +4,7 @@
 
 version: 2
 
-project_name: sidereal-lxd-plugin
+project_name: sidera-lxd-plugin
 
 env:
   - CGO_ENABLED=0
@@ -15,10 +15,10 @@ before:
     - go mod tidy
 
 builds:
-  - id: sidereal-lxd
-    binary: sidereal-lxd
-    main: ./cmd/sidereal-lxd
-    # a plugin runs where sidereal runs: on the controller
+  - id: sidera-lxd
+    binary: sidera-lxd
+    main: ./cmd/sidera-lxd
+    # a plugin runs where sidera runs: on the controller
     goos:
       - linux
       - windows
@@ -56,10 +56,10 @@ builds:
       - -X '{{.Env._GO_MK_VARS_METADATA_PACKAGE}}.GoReleaserVersion={{.Env._GORELEASER_VERSION}}'
     mod_timestamp: "{{ .CommitTimestamp }}"
 
-# no rpm, deb or apk: "sidereal plugin install lxd@VERSION FILE" installs and
+# no rpm, deb or apk: "sidera plugin install lxd@VERSION FILE" installs and
 # pins the binary
 archives:
-  - id: sidereal-lxd
+  - id: sidera-lxd
     formats:
       - tar.gz
     name_template: >-

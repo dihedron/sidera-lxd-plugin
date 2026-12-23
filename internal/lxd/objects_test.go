@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dihedron/sidereal/pkg/sdk"
-	"github.com/dihedron/sidereal/pkg/sdk/sdktest"
+	"github.com/dihedron/sidera/pkg/sdk"
+	"github.com/dihedron/sidera/pkg/sdk/sdktest"
 )
 
 // Every kind is idempotent through the engine: created, changed, deleted.
