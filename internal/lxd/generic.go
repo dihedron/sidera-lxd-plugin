@@ -17,7 +17,7 @@ import (
 type genericIn struct {
 	Path string `sidereal:"path,required" doc:"a collection of the API, under /1.0, such as network-acls or networks/lxdbr0/forwards"`
 	Name string `sidereal:"name,required" doc:"the name of the object, the last part of its path"`
-	Body string `sidereal:"body" doc:"the object as JSON, as json.encode gives it; only its fields are compared, and changed with PATCH"`
+	Body string `sidereal:"body" doc:"the object as JSON, as json.encode gives it; only its fields are compared, and changed with PUT"`
 	// Create holds what an object takes only when it is made, and gives back
 	// under another name or not at all, such as the certificate of an identity.
 	Create string `sidereal:"create_body" doc:"fields sent only when the object is created, as JSON; never compared or changed"`
@@ -40,22 +40,58 @@ func body(text string) (map[string]any, error) {
 }
 
 // subset says whether have has every field of want, with its value: objects
-// are compared field by field, anything else as a whole.
+// are compared field by field, lists element by element in any order (LXD
+// sorts some, such as the permissions of a group), anything else as a whole.
 func subset(want, have any) bool {
-	w, ok := want.(map[string]any)
-	if !ok {
-		return reflect.DeepEqual(want, have)
-	}
-	h, ok := have.(map[string]any)
-	if !ok {
-		return false
-	}
-	for k, v := range w {
-		if hv, ok := h[k]; !ok || !subset(v, hv) {
+	switch w := want.(type) {
+	case map[string]any:
+		h, ok := have.(map[string]any)
+		if !ok {
 			return false
 		}
+		for k, v := range w {
+			if hv, ok := h[k]; !ok || !subset(v, hv) {
+				return false
+			}
+		}
+		return true
+	case []any:
+		h, ok := have.([]any)
+		if !ok || len(h) != len(w) {
+			return false
+		}
+		// shortcut: greedy, so elements that match several others may show a
+		// change there is none (the PUT is then a no-op), fine for LXD's lists.
+		used := make([]bool, len(h))
+	next:
+		for _, v := range w {
+			for i, hv := range h {
+				if !used[i] && subset(v, hv) {
+					used[i] = true
+					continue next
+				}
+			}
+			return false
+		}
+		return true
 	}
-	return true
+	return reflect.DeepEqual(want, have)
+}
+
+// overlay gives have with the fields of want put in: objects are merged field
+// by field, anything else is taken from want.
+func overlay(have, want map[string]any) map[string]any {
+	out := maps.Clone(have)
+	for k, v := range want {
+		w, ok := v.(map[string]any)
+		h, isMap := out[k].(map[string]any)
+		if ok && isMap {
+			out[k] = overlay(h, w)
+			continue
+		}
+		out[k] = v
+	}
+	return out
 }
 
 func (s *session) generic(ctx context.Context, in genericIn, write bool) (sdk.Plan[objectOut], error) {
@@ -137,15 +173,9 @@ func (s *session) generic(ctx context.Context, in genericIn, write bool) (sdk.Pl
 		}
 		return p, nil
 	}
-	patch := want
-	if _, given := want["config"]; !given && have["config"] != nil {
-		// LXD's PATCH handlers merge the config there is into the one given,
-		// and panic when the body has none (networkACLPut, LXD 5.21 and
-		// main): an empty config merges nothing.
-		patch = maps.Clone(want)
-		patch["config"] = map[string]any{}
-	}
-	if err := s.write(ctx, http.MethodPatch, at, patch, etag); err != nil {
+	// PUT, not PATCH: LXD's PATCH of a group adds permissions (and 5.21
+	// drops those it has), so only a whole object sets a field.
+	if err := s.write(ctx, http.MethodPut, at, overlay(have, want), etag); err != nil {
 		return p, fmt.Errorf("change %s: %w", title, err)
 	}
 	p.Out, err = s.get(ctx, at)
@@ -166,7 +196,7 @@ func fields(sign string, o map[string]any) string {
 }
 
 func genericOp() sdk.Operation {
-	return keep("object", "Keep any object of the API created with POST, changed with PATCH and deleted with DELETE, such as a network ACL; only the fields of body are compared",
+	return keep("object", "Keep any object of the API created with POST, changed with PUT and deleted with DELETE, such as a network ACL; only the fields of body are compared",
 		func(ctx context.Context, s *session, in genericIn, write bool) (sdk.Plan[objectOut], error) {
 			return s.generic(ctx, in, write)
 		})
