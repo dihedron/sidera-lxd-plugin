@@ -53,6 +53,12 @@ func TestFleetSource(t *testing.T) {
 			t.Fatalf("pass %d:\n got %+v\nwant %+v", i, got, want)
 		}
 	}
+	// a project that does not exist yet has no instances: a course makes it
+	missing := in
+	missing.Project = "nolab"
+	if got, err := list(t.Context(), missing); err != nil || len(got.Hosts) != 0 || len(got.Groups) != 0 {
+		t.Errorf("missing project: %+v %v", got, err)
+	}
 	// no keys when asked for none; every running instance without select
 	in.HostKeys, in.Select = false, ""
 	got, err := list(t.Context(), in)
