@@ -65,10 +65,12 @@ func TestFleetSource(t *testing.T) {
 	if err != nil || len(got.Hosts) != 3 || got.Hosts[0].HostKeys != "" || got.Hosts[2].Name != "x1" {
 		t.Errorf("%+v %v", got, err)
 	}
-	// a stopped instance has no address, unless it says one
+	// a stopped instance has no address, unless it says one: it is a host
+	// that cannot be reached, not a fleet that fails
 	in.Status = []string{"stopped"}
-	if _, err := list(t.Context(), in); kind(err) != "precondition" || !strings.Contains(err.Error(), "instance s1: no global IPv4") {
-		t.Errorf("stopped: %v", err)
+	if got, err := list(t.Context(), in); err != nil || len(got.Hosts) != 1 || got.Hosts[0].Address != "" ||
+		!strings.Contains(got.Hosts[0].Unreachable, "no global IPv4 address") {
+		t.Errorf("stopped: %+v %v", got, err)
 	}
 	f.objects["/1.0/instances/s1"].(map[string]any)["expanded_config"] = map[string]string{"user.sidera.address": "s1.lab"}
 	if got, err := list(t.Context(), in); err != nil || len(got.Hosts) != 1 || got.Hosts[0].Address != "s1.lab" {
