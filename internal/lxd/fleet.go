@@ -2,6 +2,7 @@ package lxd
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"net/http"
 	"path"
@@ -113,8 +114,8 @@ func (s *session) host(ctx context.Context, in fleetIn, inst api.Instance) (sdk.
 		}
 		h.Address = ipv4
 	}
-	if h.Address == "" {
-		return h, sdk.Errorf("precondition", "instance %s: no global IPv4 address and no %s: is it still starting?", inst.Name, keyAddress)
+	if h.Address == "" { // a host sidera lists but never dials, not a fleet that fails
+		h.Unreachable = fmt.Sprintf("instance %s has no global IPv4 address and no %s: is it still starting?", inst.Name, keyAddress)
 	}
 	if p := cfg[keyPort]; p != "" {
 		n, err := strconv.ParseUint(p, 10, 16)
@@ -152,7 +153,7 @@ func (s *session) host(ctx context.Context, in fleetIn, inst api.Instance) (sdk.
 		}
 		h.Vars[name] = cfg[k]
 	}
-	if in.HostKeys && running {
+	if in.HostKeys && running && h.Unreachable == "" {
 		keys, err := s.hostKeys(ctx, inst)
 		if err != nil {
 			return h, err

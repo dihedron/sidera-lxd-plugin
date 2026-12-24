@@ -8,7 +8,15 @@ The design is in sidera's repository: [sidera-lxd-plugin.md](https://github.com/
 
 ## Status
 
-Version 0.3.1, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.4.0 or later.
+Version 0.4.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.7.0 or later.
+
+New in 0.4.0:
+
+- **An instance with no address is an unreachable host**: the fleet source lists it, marked with the reason. sidera never dials it, and each operation on it fails as unreachable, naming it. The other hosts run, and so does the course that removes the instance. Before, one such instance failed the whole fleet.
+
+Before upgrading:
+
+- Install sidera 0.7.0: older versions ignore the mark, and then try the instance's name as its address.
 
 New in 0.3.1:
 
@@ -203,7 +211,7 @@ sources:
 
 `sidera fleet show` then lists them. The settings take `socket`, `url`, `client_cert`, `client_key` and `server_cert` as `lxd.connect` does, `status` (default `[Running]`), and `host_keys` (default `true`). Each instance becomes a host:
 
-- **Address:** its first global IPv4 address, or `user.sidera.address`. A listed instance with neither fails the listing: it is still starting.
+- **Address:** its first global IPv4 address, or `user.sidera.address`. A listed instance with neither, such as one still starting, is a host that sidera lists but never dials (sidera 0.7.0): each operation on it fails as unreachable, naming it, and the other hosts run.
 - **Login:** `user.sidera.port`, `user.sidera.user` and `user.sidera.become` override the settings.
 - **Groups:** those in `user.sidera.groups` (comma-separated), then its profiles, then `container` or `virtual-machine`. A group of the same name in `fleet.star` fails the fleet build.
 - **Variables:** `user.sidera.var.NAME` gives `NAME`; the plugin adds `lxd_project`, `lxd_type`, `lxd_architecture`, `lxd_os` and `lxd_release`.
