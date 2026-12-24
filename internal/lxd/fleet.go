@@ -167,7 +167,7 @@ func (s *session) host(ctx context.Context, in fleetIn, inst api.Instance) (sdk.
 // does not answer has none to give: the host is then checked against
 // known_hosts.
 func (s *session) hostKeys(ctx context.Context, inst api.Instance) (string, error) {
-	r, resp, err := s.client(ctx).GetInstanceFile(inst.Name, sshDir)
+	r, resp, err := s.getFile(ctx, inst.Name, sshDir)
 	switch {
 	case api.StatusErrorCheck(err, http.StatusNotFound):
 		return "", nil
