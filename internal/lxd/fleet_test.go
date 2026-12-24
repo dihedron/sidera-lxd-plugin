@@ -110,3 +110,19 @@ func TestFleetSourceRefusals(t *testing.T) {
 		t.Error("a broken LXD")
 	}
 }
+
+// A read of LXD's that fails now and then is tried again; one that keeps
+// failing fails the fleet, naming the instance.
+func TestFleetSourceFlakyFiles(t *testing.T) {
+	f := fleetFake()
+	in := fleetIn{Socket: f.unix(t), Project: "lab", Select: "user.lab", User: "deploy", HostKeys: true}
+	f.flaky = 2
+	got, err := list(t.Context(), in)
+	if err != nil || got.Hosts[0].HostKeys != "ssh-ed25519 AAAAed c1\nssh-rsa AAAArsa c1" {
+		t.Fatalf("flaky reads: %v, %+v", err, got)
+	}
+	f.flaky = 100
+	if _, err := list(t.Context(), in); kind(err) != "lxd" || !strings.Contains(err.Error(), "in instance c1") {
+		t.Fatalf("failing reads: %v", err)
+	}
+}

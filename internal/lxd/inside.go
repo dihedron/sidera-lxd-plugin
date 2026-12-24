@@ -10,6 +10,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
 	lxdclient "github.com/canonical/lxd/client"
 	"github.com/canonical/lxd/shared/api"
@@ -316,10 +317,29 @@ type file struct {
 	truncated bool // longer than asked
 }
 
+// getFile is GetInstanceFile, tried again when LXD fails for a reason other
+// than a missing file: under load its forkfile now and then drops the
+// connection (connection reset by peer), and a fleet of many instances
+// reads many files.
+func (s *session) getFile(ctx context.Context, instance, name string) (io.ReadCloser, *lxdclient.InstanceFileResponse, error) {
+	const tries = 3
+	for i := 1; ; i++ {
+		r, resp, err := s.client(ctx).GetInstanceFile(instance, name)
+		if err == nil || i == tries || api.StatusErrorCheck(err, http.StatusNotFound) {
+			return r, resp, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, nil, err
+		case <-time.After(time.Duration(i) * 200 * time.Millisecond):
+		}
+	}
+}
+
 // file reads at most limit bytes of a file of an instance; nil if there is
 // none.
 func (s *session) file(ctx context.Context, instance, name string, limit int) (*file, error) {
-	r, resp, err := s.client(ctx).GetInstanceFile(instance, name)
+	r, resp, err := s.getFile(ctx, instance, name)
 	if api.StatusErrorCheck(err, http.StatusNotFound) {
 		return nil, nil
 	}

@@ -52,6 +52,9 @@ type fake struct {
 	beaten bool
 	// refused refuses each change of state, and makes none.
 	refused bool
+	// flaky fails the next reads of files with an error of LXD's, as its
+	// forkfile does under load.
+	flaky int
 }
 
 type fakeFile struct {
@@ -153,6 +156,11 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			mode, _ := strconv.ParseInt(r.Header.Get("X-LXD-mode"), 8, 32)
 			f.files[key] = fakeFile{content: string(b), uid: uid, gid: gid, mode: int(mode)}
 			ok(nil)
+			return
+		}
+		if f.flaky > 0 {
+			f.flaky--
+			fail(http.StatusInternalServerError, "error receiving version packet from server: connection reset by peer")
 			return
 		}
 		file, found := f.files[key]
