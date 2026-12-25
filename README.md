@@ -8,7 +8,12 @@ The design is in sidera's repository: [sidera-lxd-plugin.md](https://github.com/
 
 ## Status
 
-Version 0.4.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.7.0 or later.
+Version 0.4.1, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.7.0 or later.
+
+New in 0.4.1:
+
+- **The sidera-lxd-plugin Manual**, attached to the release as a PDF: setup, operation (every operation, the fleet source, remote LXD) and architecture and design, with the reference of every operation and setting, generated from the plugin's manifest. Its sources are in `docs/`, and `make docs` builds it.
+- **A description for every argument and output**: `sidera operation show` named 36 fields without one, such as `exists`, `stdout` and the `instance` of the operations inside instances.
 
 New in 0.4.0:
 
