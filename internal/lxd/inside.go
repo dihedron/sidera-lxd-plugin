@@ -31,8 +31,8 @@ func (s *session) owned(ctx context.Context, name string) error {
 }
 
 type snapshotIn struct {
-	Instance string `sidera:"instance,required"`
-	Name     string `sidera:"name,required"`
+	Instance string `sidera:"instance,required" doc:"the instance"`
+	Name     string `sidera:"name,required" doc:"the name of the snapshot"`
 	State    string `sidera:"state,enum=present|absent,default=present" doc:"present or absent"`
 	Stateful bool   `sidera:"stateful" doc:"keep the memory of a running instance too"`
 }
@@ -69,8 +69,8 @@ func (s *session) snapshot(ctx context.Context, in snapshotIn, write bool) (sdk.
 }
 
 type restoreIn struct {
-	Instance string `sidera:"instance,required"`
-	Snapshot string `sidera:"snapshot,required"`
+	Instance string `sidera:"instance,required" doc:"the instance"`
+	Snapshot string `sidera:"snapshot,required" doc:"the snapshot to go back to"`
 }
 
 type doneOut struct{}
@@ -93,7 +93,7 @@ func restore(ctx sdk.Ctx, s *session, in restoreIn, _ sdk.Plan[doneOut]) (doneOu
 }
 
 type execIn struct {
-	Instance  string                `sidera:"instance,required"`
+	Instance  string                `sidera:"instance,required" doc:"the instance; a virtual machine needs lxd-agent"`
 	Argv      []string              `sidera:"argv,required" doc:"the command and its arguments; no shell, unless argv names one"`
 	Env       map[string]string     `sidera:"env" doc:"environment variables"`
 	SecretEnv map[string]sdk.Secret `sidera:"secret_env" doc:"environment variables whose values are secrets"`
@@ -105,8 +105,8 @@ type execIn struct {
 
 type execOut struct {
 	RC        int    `sidera:"rc" doc:"the exit status"`
-	Stdout    string `sidera:"stdout"`
-	Stderr    string `sidera:"stderr"`
+	Stdout    string `sidera:"stdout" doc:"the standard output"`
+	Stderr    string `sidera:"stderr" doc:"the standard error"`
 	Truncated bool   `sidera:"truncated" doc:"stdout or stderr was longer than max_output"`
 }
 
@@ -215,20 +215,20 @@ func (s *session) logfile(ctx context.Context, instance, log string, limit int) 
 }
 
 type filePutIn struct {
-	Instance   string     `sidera:"instance,required"`
+	Instance   string     `sidera:"instance,required" doc:"the instance; a virtual machine needs lxd-agent"`
 	Path       string     `sidera:"path,required" doc:"an absolute path in the instance"`
 	Data       *string    `sidera:"data" doc:"the content"`
 	SecretData sdk.Secret `sidera:"secret_data" doc:"the content, when it is a secret: no diff shows it"`
 	Mode       string     `sidera:"mode,default=0644" doc:"octal"`
-	UID        int        `sidera:"uid"`
-	GID        int        `sidera:"gid"`
+	UID        int        `sidera:"uid" doc:"the owner (default 0)"`
+	GID        int        `sidera:"gid" doc:"the group (default 0)"`
 }
 
 type fileOut struct {
 	Content string `sidera:"content" doc:"the content (empty from file_put)"`
 	Mode    string `sidera:"mode" doc:"octal"`
-	UID     int    `sidera:"uid"`
-	GID     int    `sidera:"gid"`
+	UID     int    `sidera:"uid" doc:"the owner"`
+	GID     int    `sidera:"gid" doc:"the group"`
 }
 
 func (s *session) filePut(ctx context.Context, in filePutIn, write bool) (sdk.Plan[fileOut], error) {
@@ -289,7 +289,7 @@ func (s *session) filePut(ctx context.Context, in filePutIn, write bool) (sdk.Pl
 }
 
 type fileGetIn struct {
-	Instance string `sidera:"instance,required"`
+	Instance string `sidera:"instance,required" doc:"the instance; a virtual machine needs lxd-agent"`
 	Path     string `sidera:"path,required" doc:"an absolute path in the instance"`
 	MaxBytes int    `sidera:"max_bytes,default=1048576" doc:"a longer file is an error"`
 }

@@ -1,0 +1,33 @@
+== The code
+
+The plugin is a Go module of its own, `github.com/dihedron/sidera-lxd-plugin`, built on sidera's SDK (`github.com/dihedron/sidera/pkg/sdk`) and on LXD's Go client (`github.com/canonical/lxd/client`).
+
+[cols="1,3"]
+|===
+| Package | What it holds
+
+| `cmd/sidera-lxd`
+| The binary. Started by sidera, it serves the plugin over go-plugin's gRPC (`sdk.Serve`); started by a person, it parses the command line and answers `version`.
+
+| `internal/command`
+| The command line, on go-flags: the one command `version`, in `internal/command/version`, with `-v` and `-u`.
+
+| `internal/lxd`
+| The plugin: `Plugin()` in `internal/lxd/plugin.go`, which gives sidera the namespace `lxd`, its endpoint, its operations and the fleet source.
+
+| `pkg/metadata`
+| The build's metadata, set at link time: name, version, commit, build time, licence.
+|===
+
+=== The operations
+
+`internal/lxd/plugin.go` lists them; each is an API operation of the SDK on a `*session`, the endpoint that `lxd.connect` makes in `internal/lxd/connect.go`: one LXD client, bound to one project, with the owner key and the socket or URL for errors. The client keeps the context it was made with, so each call binds it to the context of the operation, whose deadline and cancellation then end any request or wait.
+
+* `internal/lxd/kinds.go` declares the five kinds of object (their arguments, what only the creation sets, what a creation needs), and `internal/lxd/objects.go` keeps any of them: GET the object and its ETag; compare what the course asks with what LXD has; then, with apply, POST a new object, PUT the object read with the course's fields put in, or DELETE it, each with the ETag in `If-Match`. A 412 or a 409 from LXD becomes `concurrent_modification`. Asynchronous answers are waited for, and the metadata of a failed operation is read too, which is how `exec` gets the statuses 126 and 127.
+* `internal/lxd/instance.go` adds what an instance has more than an object: the image source, the start and the stop, `wait_agent`, and the addresses.
+* `internal/lxd/inside.go` acts inside instances: `exec` asks LXD to record the output, reads at most `max_output` bytes of each log and deletes it; files are compared before they are written; snapshots and restores.
+* `internal/lxd/generic.go` is `lxd.object`: `body` compared as a subset of the object, lists in any order.
+* `internal/lxd/info.go` is `lxd.info` and `lxd.query`.
+* `internal/lxd/fleet.go` is the fleet source: one host per instance, and the host keys read through LXD's file API.
+
+Each idempotent operation has one function that says what it would change and, with apply, changes it, so Check and Apply cannot disagree. Readers (`info`, `query`, `file_get`, `exec_query`) are fused: one call, never a change.

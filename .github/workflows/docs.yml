@@ -1,0 +1,41 @@
+name: Docs
+
+# Builds the sidera-lxd-plugin Manual and attaches it to the run.
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", "custom.mk", ".goreleaser.yaml", ".github/workflows/docs.yml"]
+  pull_request:
+    paths: ["docs/**", "custom.mk", ".goreleaser.yaml", ".github/workflows/docs.yml"]
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # git describe stamps the version
+
+      - name: Set up Go compiler
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: "go.mod"
+
+      - name: Check that the manual is complete
+        run: go test ./docs
+
+      - name: Build the manual
+        run: make docs
+
+      - name: Attach the manual
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sidera-lxd-plugin-manual
+          path: build/docs/*.pdf

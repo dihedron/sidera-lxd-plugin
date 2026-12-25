@@ -1,0 +1,57 @@
+== Installing
+
+=== Checking a release
+
+Download the archive for your platform with `checksums.txt` and `checksums.txt.asc`. The plugin's releases are signed with a key of its own, not with sidera's:
+
+[source,bash]
+----
+repo=https://raw.githubusercontent.com/dihedron/sidera-lxd-plugin/main
+curl -fsSLO $repo/packaging/signing-key.asc
+gpg --import signing-key.asc
+gpg --verify checksums.txt.asc checksums.txt
+sha256sum --check --ignore-missing checksums.txt
+----
+
+`gpg` says "Good signature from sidereal-lxd-plugin packaging", the key's first name, and `sha256sum` says `OK` for each file you downloaded. Compare the fingerprint that `gpg` prints with the one the author publishes outside the repository.
+
+=== Installing in a project
+
+A plugin is installed into a project, which pins it in its `sidera.lock`:
+
+[source,bash]
+----
+tar xzf sidera-lxd-plugin_VERSION_Linux_x86_64.tar.gz sidera-lxd
+sidera plugin install lxd@VERSION ./sidera-lxd
+----
+
+VERSION is the release's, such as {revnumber}, without a `v`.
+
+`plugin install` runs the binary once, to read its manifest and check that its name is `lxd` and its version the one given, copies it to `~/.local/share/sidera/plugins/lxd/VERSION/` (under `$XDG_DATA_HOME` when that is set), and pins its SHA-256 for this platform in `sidera.lock`. A project used on several platforms needs a pin for each: install the plugin on each, or run `sidera plugin lock` there. A course then loads the namespace:
+
+[source,python]
+----
+load("@op//lxd", "lxd")
+----
+
+`sidera operation list` names the operations of `lxd` with the others, and `sidera operation show lxd.instance` shows the arguments and outputs of one of them, as <<Reference>> does.
+
+The binary answers `sidera-lxd version` (with `-v` for the build and licence, `-u` to ask GitHub for a newer release); run any other way, it waits for sidera to start it.
+
+=== Upgrading
+
+Install the new version the same way: `sidera plugin install` replaces the pin in `sidera.lock`, and the course uses the new version at its next run. Read the "Before upgrading" notes of the README first: a release may need a newer sidera, or a change to a course. Releases before 1.0.0 may change operations and their arguments.
+
+=== Building from source
+
+Building needs Go (the version in `go.mod`), GoReleaser v2 and golangci-lint v2:
+
+[source,bash]
+----
+make          # lint, then build for this platform into dist/
+make test     # the tests, with coverage and the race detector
+make docs     # this manual, into build/docs/
+make help     # every target
+----
+
+A binary built from source is installed as a release is; its version is that of the last tag.

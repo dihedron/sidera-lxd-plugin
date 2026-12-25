@@ -97,8 +97,10 @@ sboms:
 
 checksum:
   name_template: checksums.txt
+  extra_files:
+    - glob: ./build/docs/*.pdf
 
-# the checksums file covers every archive, package and SBOM: its detached signature,
+# the checksums file covers every archive, package, SBOM and manual: its detached signature,
 # made with the packaging key whose fingerprint is in GPG_FINGERPRINT, vouches
 # for all of them. make snapshot skips it when GPG_FINGERPRINT is unset; make
 # release requires it.
@@ -118,6 +120,8 @@ signs:
       - "${artifact}"
 
 release:
+  extra_files:
+    - glob: ./build/docs/*.pdf
   footer: |
     ---
     Released by [GoReleaser](https://github.com/goreleaser/goreleaser).

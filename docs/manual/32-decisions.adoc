@@ -1,0 +1,45 @@
+== Decisions
+
+[cols="1,3"]
+|===
+| Decision | Why
+
+| LXD's API from the controller, not SSH to the LXD host
+| A course makes and resets machines without a shell on the LXD host, and the same calls reach a local or a remote LXD. The operations are API operations of sidera: they run in the plugin, on an endpoint.
+
+| LXD's own Go client
+| It handles LXD's operations, exec, files, image copies and certificates. Its module is under the AGPL-3.0, and so is the plugin; sidera stays MIT, because it runs the plugin as a program of its own and speaks to it over gRPC.
+
+| One idempotent operation per kind of object, with `state`; actions not idempotent
+| As the core operations of sidera: a second run changes nothing, and what cannot be idempotent (`exec`, `restore`) always counts as a change, in sight.
+
+| Keys compared one by one, unless `exact`
+| A course says what it cares about; what LXD or a person adds, such as `volatile.*`, stays.
+
+| Creation-only fields never changed in place
+| Changing a pool's driver or an instance's type means a new object: the course deletes the old one in sight, rather than the plugin doing it unasked.
+
+| `owner`
+| The lab's rule, that a course deletes only what it made, moved into the plugin.
+
+| ETags on every change
+| Two courses, or a course and a person, cannot overwrite each other silently.
+
+| PUT, not PATCH
+| LXD's PATCH of a group adds permissions instead of setting them, and LXD 5.21 drops those it has. PUT of the object read, with the course's fields put in, sets exactly what the course says and keeps the rest.
+
+| `auto` addresses kept
+| Setting `auto` again makes LXD choose a new address: a second run would change it, and the hosts behind it.
+
+| Statuses 126 and 127 read from the failed operation
+| LXD treats them as a command not found or not executable; a script may end so on purpose.
+
+| File reads tried three times
+| LXD now and then drops the connection of a file read under load; one drop must not fail a fleet of host keys.
+
+| Host keys through LXD
+| The keys travel on a channel other than the one SSH uses, so the first login is checked strictly, with no trust on first use.
+
+| No Incus-only or LXD-only feature where they differ
+| So that an Incus endpoint stays cheap, if it is ever wanted.
+|===

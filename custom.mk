@@ -34,7 +34,12 @@ snapshot: lint go-snapshot ## build the archives for Linux, Windows and macOS in
 .PHONY: release
 release: lint ## build a release version (requires a valid tag and the signing key) and publish it
 	@test -n "$(GPG_FINGERPRINT)" || { echo "a release must be signed: set GPG_FINGERPRINT" >&2; exit 1; }
+	@DOCS_VERSION="$$(git describe --tags --exact-match)" docs/build.sh
 	@$(MAKE) --no-print-directory go-release
+
+.PHONY: docs
+docs: ## build the sidera-lxd-plugin Manual as a PDF into build/docs
+	@docs/build.sh
 
 .PHONY: lab
 lab: ## run the operations against the LXD of this machine, in a project of their own (needs LXD)

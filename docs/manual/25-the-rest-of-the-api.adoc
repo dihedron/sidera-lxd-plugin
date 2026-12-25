@@ -1,0 +1,35 @@
+== The rest of the API
+
+=== Any object
+
+`lxd.object` keeps any object of the API that is created with POST, changed with PUT and deleted with DELETE, such as network ACLs, forwards, zones or auth groups, at the price of no schema. `path` is the collection under `/1.0`, `name` the object, `body` the fields the course wants, as JSON:
+
+[source,python]
+----
+lxd.object(lx, path = "network-acls", name = "web",
+           body = json.encode({"egress": [{"action": "allow", "state": "enabled"}]}))
+----
+
+* Only the fields of `body` are compared, objects field by field and lists element by element in any order: LXD sorts some, such as the permissions of a group, and a list in another order is no change.
+* A change sends the object as LXD has it, with the fields of `body` put in, by PUT. LXD's PATCH of a group adds permissions instead of setting them, and LXD 5.21 drops those it already has; PUT keeps them as given.
+* `create_body` holds what an object takes only when it is made, and gives back under another name or not at all: it is sent with the creation, and never compared or changed. An identity of the server, which LXD takes as `certificate` and gives back as `tls_certificate`:
+
+[source,python]
+----
+lxd.object(lx, path = "auth/identities/tls", name = "spire",
+           body = json.encode({"groups": ["spire"]}),
+           create_body = json.encode({"certificate": pem}))
+----
+
+The owner key and the ETags work as for the other objects (<<Owner and concurrency>>).
+
+=== Reading
+
+`lxd.info` reads a project, network, storage pool, storage volume (with `pool`), profile or instance, by `kind` and `name`. `lxd.query` reads any `path` of the API with GET, such as `/1.0/resources`, in the endpoint's project unless the path names one. Both give `exists` and `json`, the object as LXD gives it, for `json.decode`. An object that is not there gives `exists = False`, not an error. Neither ever counts as a change.
+
+[source,python]
+----
+web = lxd.info(lx, kind = "instance", name = "web-01")
+if web.out.exists:
+    log("web-01 is", json.decode(web.out.json)["status"])
+----

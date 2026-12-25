@@ -1,0 +1,53 @@
+== The fleet source
+
+The plugin can list the instances of a project as hosts of sidera's fleet, so that a course logs in over SSH to the machines another course has made, with no fleet file to keep in step. In `sidera.yaml`:
+
+[source,yaml]
+----
+fleet: [plugin:lxd]
+sources:
+  lxd:
+    project: lab
+    select: user.sidera-lab   # only the instances where this key is "yes"
+    user: deploy
+    become: sudo
+----
+
+`fleet: [fleet.star, plugin:lxd]` adds the instances to the hosts of `fleet.star`; `sidera fleet show` lists them all, and says where each comes from. The source only reads: it never changes an instance.
+
+=== Settings
+
+Under `sources.lxd`; <<Settings of the fleet source>> gives their types.
+
+* `socket`, `url`, `client_cert`, `client_key` and `server_cert`: how to reach LXD, as the arguments of `lxd.connect` (<<Endpoints>>). The three certificates are secrets, given as `secret("file:…")` references in `sidera.yaml`.
+* `project`: the project whose instances are hosts (default `default`). A project that does not exist yet gives an empty fleet, so that the course that makes it can run; a host the course names is then unknown, as in any empty fleet.
+* `select`: a config key that starts with `user.`, such as `user.sidera-lab`; only the instances where it is `yes` are hosts. Default: every instance of the project.
+* `status`: the statuses of the instances that are hosts, such as `Running` and `Stopped` (default `[Running]`).
+* `user` and `become` (`sudo` or `doas`): of every host, unless the instance says otherwise.
+* `host_keys`: read each running instance's SSH host keys through LXD (default `true`).
+
+=== Hosts
+
+Each instance that passes `select` and `status` becomes one host, named as the instance. Its config keys say how it is reached:
+
+* **Address:** `user.sidera.address`, else the instance's first global IPv4 address, as `lxd.instance` gives it. A listed instance with neither, such as one still starting, is a host marked unreachable, with the reason: sidera lists it and never dials it, each operation on it fails as unreachable, naming it, and the other hosts run, as does a course that only calls LXD's API, such as one that deletes the instance.
+* **Login:** `user.sidera.port` (else SSH's default), `user.sidera.user` and `user.sidera.become`, which override `user` and `become` of the settings.
+* **Groups:** those of `user.sidera.groups`, comma-separated, then the instance's profiles, then its type, `container` or `virtual-machine`. The source declares every group its hosts name; a group of the same name in `fleet.star` fails the fleet build, so that it is never unclear where a group comes from.
+* **Variables:** each key `user.sidera.var.NAME` gives the variable `NAME`, which must be an identifier. The plugin adds `lxd_project`, `lxd_type`, `lxd_architecture`, `lxd_os` and `lxd_release` (the last two from the image's `image.os` and `image.release`).
+
+A key whose value does not parse, such as a port that is not a number or a variable name that is not an identifier, fails the fleet, naming the instance and the key. Hosts and groups are sorted by name.
+
+[source,bash]
+----
+lxc config set web-01 user.sidera.groups web,dmz
+lxc config set web-01 user.sidera.var.tier frontend
+lxc config set web-01 user.sidera.user admin
+----
+
+WARNING: The `user.sidera.*` keys are instance config, which anyone with access to LXD can read and change. Put no secret in them: passwords for become and jump hosts stay in `fleet.star`.
+
+=== Host keys
+
+With `host_keys` (the default), the source reads `/etc/ssh/ssh_host_*_key.pub` of each running instance through LXD's file API (through `lxd-agent` in a virtual machine), at most 16 KiB each, DSA keys left out. SSH then accepts only those keys for the host: there is no `known_hosts` to fill and no trust on first use, because the keys came through LXD, not over the network that SSH uses.
+
+An instance with no keys, or a virtual machine whose agent does not answer yet, has none: the host is then checked against `known_hosts`, as any other.

@@ -1,0 +1,36 @@
+== Inside instances
+
+Commands, files and snapshots act inside instances through LXD, not over SSH: an instance needs no `sshd` and no address. A virtual machine needs `lxd-agent` up, which `wait_agent = True` of `lxd.instance` waits for.
+
+[source,python]
+----
+lxd.snapshot(lx, instance = "web-01", name = "clean")
+lxd.file_put(lx, instance = "web-01", path = "/etc/motd",
+             data = "managed\n", mode = "0644")
+lxd.file_put(lx, instance = "web-01", path = "/root/token",
+             secret_data = secret("env:TOKEN"), mode = "0600")
+r = lxd.exec(lx, instance = "web-01", argv = ["sh", "-c", "apk add curl"],
+             secret_env = {"TOKEN": secret("env:TOKEN")})
+key = lxd.file_get(lx, instance = "web-01",
+                   path = "/etc/ssh/ssh_host_ed25519_key.pub").out.content
+lxd.restore(lx, instance = "web-01", snapshot = "clean")
+----
+
+=== Commands
+
+`lxd.exec` runs `argv` without a terminal and without a shell, unless `argv` names one, as `user` and `group` (default 0, root) in `cwd`, with `env` and `secret_env`. It gives `rc`, `stdout` and `stderr`, each kept up to `max_output` bytes (default 1 MiB); `truncated` says that one was longer.
+
+* A non-zero `rc` is not an error: the course decides what it means.
+* LXD fails the operation of a command that exits with 127 or 126, as if the command were not found or not executable. The plugin reads the status from the failed operation, so that a script that ends with 127, such as `command -v` in dash, is a status and not an error.
+* `lxd.exec` always counts as a change, and a simulation does not run it. `lxd.exec_query` is the same, for a command that only looks, such as `cloud-init status --wait`: it never counts as a change, and a simulation runs it too.
+* Use `secret_env` for secrets: the values are redacted in events, results and the logbook. The argv and `env` are not secret: keep secrets out of them.
+
+=== Files
+
+`lxd.file_put` writes `data`, or `secret_data`, to an absolute `path` in the instance, with `mode` (octal, default `0644`), `uid` and `gid` (default 0). It writes only when the content, the mode or the owner differ, so a second run changes nothing. With `secret_data`, no diff shows the content, only its size.
+
+`lxd.file_get` reads a file: its `content`, `mode`, `uid` and `gid`. A file longer than `max_bytes` (default 1 MiB) fails with `precondition`; one that is not there fails with `not_found`. LXD now and then drops the connection of a file read under load: a read that fails for any reason but a missing file is tried up to three times.
+
+=== Snapshots
+
+`lxd.snapshot` keeps a snapshot of an instance, by `name`, `present` (the default) or `absent`; `stateful = True` keeps the memory of a running instance too. `lxd.restore` returns the instance to a snapshot: it always counts as a change. A snapshot that is not there fails with `not_found`.

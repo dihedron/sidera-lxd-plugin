@@ -22,3 +22,5 @@ go.work.sum
 
 # generated documents and tools
 build/
+# the manual's logo, read from the theme pack by docs/build.sh
+/docs/common/artwork/logo.png

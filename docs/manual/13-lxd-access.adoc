@@ -1,0 +1,39 @@
+== LXD access
+
+Whatever reaches LXD's API controls the LXD host: access to the socket, or a trusted client certificate, is as much as root there. Give the plugin the least that works, as this chapter says, and read <<Threat model>>.
+
+=== The local socket
+
+With no `url`, `lxd.connect` uses the socket it is given, or the first of these that exists: `/var/snap/lxd/common/lxd/unix.socket` (the snap), then `/var/lib/lxd/unix.socket` (a package). The plugin starts with an empty environment, so `LXD_DIR` and `LXD_SOCKET` are not read: name another socket with `socket`.
+
+The user that runs sidera must be able to open the socket: be in the group `lxd`, as `lxc` needs too. LXD's socket gives full access, to every project.
+
+=== A remote LXD over HTTPS
+
+A remote LXD listens on HTTPS (`lxc config set core.https_address :8443`) and trusts a client certificate. Make the certificate for sidera, and trust it on the server restricted to the project the courses manage:
+
+[source,bash]
+----
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:secp384r1 -nodes -days 365 \
+  -subj /CN=sidera -keyout client.key -out client.crt
+lxc config trust add client.crt --restricted --projects lab
+----
+
+Then copy the server's own certificate (`/var/snap/lxd/common/lxd/server.crt` on the server, or the `certificate` field of `lxc query /1.0`) to the controller. The course gives all three:
+
+[source,python]
+----
+lx = lxd.connect(
+    url = "https://lxd.example.org:8443",
+    client_cert = secret("file:certs/client.crt"),
+    client_key = secret("file:certs/client.key"),
+    server_cert = secret("file:certs/server.crt"),
+    project = "lab",
+)
+----
+
+The server certificate is pinned: it is the only one accepted, with no system CA and no trust on first use. A server that answers with another certificate fails the connection. `url` must start with `https://`; there is no plain HTTP.
+
+=== The owner key
+
+An endpoint may name an `owner`, a config key that starts with `user.`, such as `user.sidera-lab`. The plugin then sets it to `yes` on every object it creates, and refuses to change or delete an object that lacks it: a course cannot touch what it did not make, such as another person's instance in the same project. Use one for every course that deletes things. The key is only config: anyone with access to LXD can set it, so it guards against mistakes, not against people.

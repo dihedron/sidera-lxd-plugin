@@ -1,0 +1,5 @@
+== Reference
+
+Every operation of the namespace `lxd`, as its manifest gives it to sidera, and the settings of the fleet source. `sidera operation show NAME` shows the same for one operation. An argument whose type is `optional[…]` may be left out; one marked required must be given. An output known after apply is Unknown in a simulation when a change is due.
+
+include::generated/operations.adoc[]

@@ -1,0 +1,42 @@
+== Instances
+
+`lxd.instance` keeps a container or a virtual machine as the course says: `running` (the default), `stopped` or `absent`.
+
+[source,python]
+----
+web = lxd.instance(lx, name = "web-01", type = "virtual-machine",
+                   image = "images:debian/12/cloud", profiles = ["small"],
+                   config = {"security.secureboot": "false"}, wait_agent = True)
+lxd.instance(lx, name = "old", state = "absent")
+log("web-01 is at", web.out.ipv4)
+----
+
+* `type` is `container` (the default) or `virtual-machine`, and only the creation sets it.
+* `image` is needed to create the instance, and only the creation uses it. It is an alias or a fingerprint: on the endpoint's LXD; on `server`, an image server, with `protocol` (`simplestreams`, the default, or `lxd`); or after one of the prefixes `images:`, `ubuntu:` and `ubuntu-daily:`, as `lxc` takes them. On an instance that exists, `image` is compared only when it is a fingerprint: an alias may point to a newer image since.
+* `profiles` are applied in order; unset keeps those there are (at creation, `default`).
+* `config` is compared key by key, as for objects (<<How they compare>>); with `exact = True`, LXD's `image.*` keys are kept too. `devices` are the instance's own, not those of its profiles, each set whole.
+* `state = "absent"` stops a running instance first, then deletes it.
+* A start or a stop that something else made first, such as `boot.autostart` when the LXD host boots, is not a failure.
+* `wait_agent = True` waits, once the instance runs, until it answers: for a virtual machine, until `lxd-agent` is up, so that commands and files inside it work. The wait ends with the operation's deadline, and then fails with `timeout`.
+
+=== Addresses
+
+A running instance returns `ipv4`, its first global IPv4 address, and `addresses`, its global addresses by interface as the instance names them (a virtual machine says `enp5s0`, not `eth0`). Both are empty until the instance has an address, which DHCP may take a few seconds to give. A fixed `ipv4.address` on its `nic` device avoids the wait:
+
+[source,python]
+----
+devices = {"eth0": {"type": "nic", "network": "lab0", "ipv4.address": "203.0.113.10"}}
+----
+
+=== In a simulation
+
+`sidera course simulate` calls each operation's Check, never its Apply. A call that would make or change an instance returns its `json`, `ipv4` and `addresses` as Unknown, because they are known only after apply: the calls that take them are reported as would run, not sent. Test them with `is_known()` before asking the instance anything:
+
+[source,python]
+----
+web = lxd.instance(lx, name = "web-01", image = "images:alpine/3.20")
+if is_known(web.out.ipv4):
+    log("web-01 is at", web.out.ipv4)
+----
+
+The same holds for the `json` of every object of <<Objects>>.
