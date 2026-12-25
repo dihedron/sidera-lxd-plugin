@@ -52,6 +52,9 @@ type fake struct {
 	beaten bool
 	// refused refuses each change of state, and makes none.
 	refused bool
+	// falls is how many starts leave the instance stopped, as a machine that
+	// goes down while it boots.
+	falls int
 	// flaky fails the next reads of files with an error of LXD's, as its
 	// forkfile does under load.
 	flaky int
@@ -334,6 +337,10 @@ func (f *fake) state(path string, r *http.Request, ok func(any), fail func(int, 
 	}
 	switch body.Action {
 	case "start":
+		if f.falls > 0 {
+			f.falls--
+			break
+		}
 		o["status_code"] = api.Running
 	case "stop":
 		o["status_code"] = api.Stopped
