@@ -123,15 +123,79 @@ func TestInstanceAnswers(t *testing.T) {
 	poll = time.Millisecond
 	f := newFake()
 	f.objects["/1.0/instances/ready"] = map[string]any{"name": "ready", "status_code": 113}
-	f.objects["/1.0/instances/silent"] = map[string]any{"name": "silent", "status_code": 102}
+	f.objects["/1.0/instances/silent"] = map[string]any{"name": "silent", "status_code": 110}
 	s := newSession(t, f, "")
-	if err := s.answers(t.Context(), "/1.0/instances/ready"); err != nil {
+	if again, err := s.answers(t.Context(), "/1.0/instances/ready", "instance ready"); err != nil || again {
 		t.Errorf("ready: %v", err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
-	if err := s.answers(ctx, "/1.0/instances/silent"); kind(err) != "timeout" {
+	if _, err := s.answers(ctx, "/1.0/instances/silent", "instance silent"); kind(err) != "timeout" {
 		t.Errorf("silent: %v", err)
+	}
+}
+
+// A machine that stops while the operation waits for its agent is started
+// again, once: LXD can fail to bring back one that reboots as it starts.
+func TestInstanceStopsWhileWaiting(t *testing.T) {
+	poll = time.Millisecond
+	vm := instanceIn{Name: "vm", Image: "images:debian/12/cloud", State: "running", Type: "virtual-machine", Protocol: "simplestreams", WaitAgent: true}
+	path := "/1.0/instances/vm"
+	starts := func(f *fake) int {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		n := 0
+		for _, r := range f.requests {
+			if strings.HasPrefix(r, "PUT "+path+"/state") {
+				n++
+			}
+		}
+		return n
+	}
+
+	f := newFake()
+	f.falls = 1
+	s := newSession(t, f, "user.owner")
+	p, err := s.instance(t.Context(), vm, true)
+	if err != nil || !p.Changed || starts(f) != 2 || strings.Count(p.Diff, "+ status: Running\n") != 2 {
+		t.Errorf("one fall: %+v, %v, %d starts", p, err, starts(f))
+	}
+	if p, err := s.instance(t.Context(), vm, true); err != nil || p.Changed || starts(f) != 2 {
+		t.Errorf("then quiet: %+v, %v", p, err)
+	}
+
+	f = newFake()
+	f.falls = 5
+	s = newSession(t, f, "user.owner")
+	if _, err := s.instance(t.Context(), vm, true); kind(err) != "lxd" || !strings.Contains(err.Error(), "instance vm: stopped again") || starts(f) != 2 {
+		t.Errorf("many falls: %v, %d starts", err, starts(f))
+	}
+
+	// stopped by a reboot for less than the grace: left to LXD
+	f = newFake()
+	f.objects[path] = map[string]any{"name": "vm", "status_code": 102, "config": map[string]string{"user.owner": "yes"}}
+	s = newSession(t, f, "user.owner")
+	go func() {
+		time.Sleep(5 * time.Millisecond)
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.objects[path] = map[string]any{"name": "vm", "status_code": 103, "config": map[string]string{"user.owner": "yes"}}
+	}()
+	if again, err := s.answers(t.Context(), path, "instance vm"); err != nil || again || starts(f) != 0 {
+		t.Errorf("a reboot: %v, %v, %d starts", again, err, starts(f))
+	}
+
+	// not the course's: never started
+	f.objects[path] = map[string]any{"name": "vm", "status_code": 102, "config": map[string]string{}}
+	if _, err := s.answers(t.Context(), path, "instance vm"); kind(err) != "precondition" || starts(f) != 0 {
+		t.Errorf("theirs: %v, %d starts", err, starts(f))
+	}
+
+	// a start that LXD refuses is the error
+	f.objects[path] = map[string]any{"name": "vm", "status_code": 102, "config": map[string]string{"user.owner": "yes"}}
+	f.refused = true
+	if _, err := s.answers(t.Context(), path, "instance vm"); kind(err) != "lxd" || !strings.Contains(err.Error(), "refused") {
+		t.Errorf("refused: %v", err)
 	}
 }
 

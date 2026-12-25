@@ -201,8 +201,16 @@ func (s *session) keepInstance(ctx context.Context, in instanceIn, write bool) (
 		return p, nil
 	}
 	if in.WaitAgent && in.State == "running" {
-		if err := s.answers(ctx, path); err != nil {
+		again, err := s.answers(ctx, path, title)
+		if err != nil {
 			return p, fmt.Errorf("%s: %w", title, err)
+		}
+		if again {
+			if !p.Changed {
+				p.Diff = "~ " + title + "\n"
+			}
+			p.Changed = true
+			p.Diff += "- status: Stopped\n+ status: Running\n"
 		}
 	}
 	p.Out, err = s.get(ctx, path)
@@ -240,18 +248,39 @@ func (s *session) current(ctx context.Context, path string) (*current, error) {
 // poll is how often answers asks.
 var poll = time.Second
 
+// grace is how many polls in a row find an instance stopped before answers
+// starts it again: one that reboots is stopped for a moment, until LXD starts
+// it, which LXD can fail to do.
+const grace = 30
+
 // answers waits until the instance answers: LXD calls it ready, or it
-// reports processes, which a virtual machine does through its agent only.
-func (s *session) answers(ctx context.Context, path string) error {
+// reports processes, which a virtual machine does through its agent only. An
+// instance that stopped meanwhile is started again, once; again tells so.
+func (s *session) answers(ctx context.Context, path, title string) (again bool, err error) {
 	t := time.NewTicker(poll)
 	defer t.Stop()
+	stopped := 0
 	for {
-		ok, err := s.answering(ctx, path)
+		c, ok, err := s.answering(ctx, path)
 		switch {
 		case ctx.Err() != nil:
-			return sdk.Errorf("timeout", "waiting for the agent: %v", ctx.Err())
+			return again, sdk.Errorf("timeout", "waiting for the agent: %v", ctx.Err())
 		case err != nil || ok:
-			return err
+			return again, err
+		}
+		if c == nil || c.StatusCode != api.Stopped {
+			stopped = 0
+		} else if stopped++; stopped == grace {
+			if again {
+				return again, sdk.Errorf("lxd", "stopped again after it was started a second time: its console may say why")
+			}
+			if err := s.owns(title, *c); err != nil {
+				return again, err
+			}
+			if err := s.write(ctx, http.MethodPut, path+"/state", map[string]any{"action": "start", "timeout": 60}, ""); err != nil && !s.reached(ctx, path, true) {
+				return again, fmt.Errorf("start it again: %w", err)
+			}
+			again, stopped = true, 0
 		}
 		select {
 		case <-ctx.Done():
@@ -260,14 +289,14 @@ func (s *session) answers(ctx context.Context, path string) error {
 	}
 }
 
-func (s *session) answering(ctx context.Context, path string) (bool, error) {
+func (s *session) answering(ctx context.Context, path string) (*current, bool, error) {
 	c, err := s.current(ctx, path)
 	if err != nil || (c != nil && c.StatusCode == api.Ready) {
-		return err == nil, err
+		return c, err == nil, err
 	}
 	raw, _, err := s.read(ctx, path+"/state")
 	var state struct{ Processes int64 }
-	return err == nil && raw != nil && json.Unmarshal(raw, &state) == nil && state.Processes > 0, err
+	return c, err == nil && raw != nil && json.Unmarshal(raw, &state) == nil && state.Processes > 0, err
 }
 
 func instanceOp() sdk.Operation {

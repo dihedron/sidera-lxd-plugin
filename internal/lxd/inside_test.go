@@ -299,7 +299,7 @@ func TestBrokenLXD(t *testing.T) {
 			_, err := s.generic(ctx, genericIn{Path: "network-acls", Name: "a", State: "present"}, true)
 			return err
 		},
-		"answers": func() error { return s.answers(ctx, "/1.0/instances/c") },
+		"answers": func() error { _, err := s.answers(ctx, "/1.0/instances/c", "instance c"); return err },
 	} {
 		if err := call(); kind(err) != "lxd" || !strings.Contains(err.Error(), "broken") {
 			t.Errorf("%s: %v", name, err)

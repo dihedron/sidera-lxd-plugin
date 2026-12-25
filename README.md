@@ -155,7 +155,7 @@ Instances, containers or virtual machines, are `running` (the default), `stopped
 
 - `image` is needed to create the instance. It is an alias or a fingerprint, on the endpoint's LXD, on `server` (with `protocol`), or after `images:`, `ubuntu:` or `ubuntu-daily:`.
 - On an instance that exists, `image` is compared only when it is a fingerprint.
-- `wait_agent = True` waits until the instance answers. For a virtual machine, that means until `lxd-agent` is up.
+- `wait_agent = True` waits until the instance answers. For a virtual machine, that means until `lxd-agent` is up. An instance that stops meanwhile, and stays so for about 30 seconds, is started again, once.
 - `devices` are the instance's own, not those of its profiles.
 - A running instance returns `ipv4`, its first global IPv4 address, and `addresses`, its global addresses by interface as the instance names them (a virtual machine says `enp5s0`, not `eth0`). Both are empty until the instance has an address: a fixed `ipv4.address` on its `nic` device avoids the wait. In `sidera course simulate`, a call that would change an instance or another object returns its `json`, `ipv4` and `addresses` as Unknown (`known_after_apply`): test them with `is_known()` before asking the instance anything.
 

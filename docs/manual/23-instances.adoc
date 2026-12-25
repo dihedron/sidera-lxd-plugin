@@ -17,7 +17,7 @@ log("web-01 is at", web.out.ipv4)
 * `config` is compared key by key, as for objects (<<How they compare>>); with `exact = True`, LXD's `image.*` keys are kept too. `devices` are the instance's own, not those of its profiles, each set whole.
 * `state = "absent"` stops a running instance first, then deletes it.
 * A start or a stop that something else made first, such as `boot.autostart` when the LXD host boots, is not a failure.
-* `wait_agent = True` waits, once the instance runs, until it answers: for a virtual machine, until `lxd-agent` is up, so that commands and files inside it work. The wait ends with the operation's deadline, and then fails with `timeout`.
+* `wait_agent = True` waits, once the instance runs, until it answers: for a virtual machine, until `lxd-agent` is up, so that commands and files inside it work. The wait ends with the operation's deadline, and then fails with `timeout`. An instance that stops while the operation waits, and stays so for about 30 seconds, is started again, once: LXD can fail to bring back a machine that reboots as it starts. If it stops again, the operation fails with `lxd`.
 
 === Addresses
 
