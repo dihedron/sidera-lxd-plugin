@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo/sidera.svg" width="96" height="96" alt="sidera: a sidera dial with a yellow course ending on a white star"></p>
+<p align="center"><img src="assets/logo/sidera.svg" width="96" height="96" alt="sidera: a yellow course in the shape of an S, ending on a white star, in a starry sky"></p>
 
 # sidera-lxd-plugin
 

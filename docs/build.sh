@@ -12,8 +12,8 @@
 set -euo pipefail
 
 readonly ALDVS_VERSION=v0.21.0
-readonly THEME=sidera THEME_VERSION=1.0.0
-readonly THEME_SHA256=85ca4902d7959758bcbe15045754d692675e57a7ba84f0bee66f70619c8275bb
+readonly THEME=sidera THEME_VERSION=1.0.1
+readonly THEME_SHA256=85e670edea0d48aa64612e9ad90d81137cbc49d86ed8ae159ed58c0494777200
 readonly THEME_URL="https://raw.githubusercontent.com/dihedron/aldvs-themes/main/themes/$THEME-$THEME_VERSION.zip"
 
 die() {
