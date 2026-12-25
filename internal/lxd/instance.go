@@ -18,7 +18,7 @@ import (
 )
 
 type instanceIn struct {
-	Name        string                       `sidera:"name,required"`
+	Name        string                       `sidera:"name,required" doc:"the name of the instance"`
 	State       string                       `sidera:"state,enum=running|stopped|absent,default=running" doc:"running, stopped or absent; absent stops the instance first"`
 	Type        string                       `sidera:"type,enum=container|virtual-machine,default=container" doc:"container or virtual-machine; only the creation sets it"`
 	Image       string                       `sidera:"image" doc:"needed to create the instance: an alias or a fingerprint, on the server of the endpoint, on server, or after images:, ubuntu: or ubuntu-daily:, as images:alpine/3.20; only the creation uses it"`
@@ -84,7 +84,7 @@ func (in instanceIn) want() want {
 // runs.
 // instanceOut is an instance and, when it runs, its addresses.
 type instanceOut struct {
-	Exists    bool                `sidera:"exists"`
+	Exists    bool                `sidera:"exists" doc:"the instance is there"`
 	JSON      string              `sidera:"json,known_after_apply" doc:"the instance as LXD gives it, for json.decode"`
 	IPv4      string              `sidera:"ipv4,known_after_apply" doc:"its first global IPv4 address, by interface name; empty when it has none yet"`
 	Addresses map[string][]string `sidera:"addresses,known_after_apply" doc:"global addresses by interface, as the instance names them"`

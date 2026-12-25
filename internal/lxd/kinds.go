@@ -11,7 +11,7 @@ import (
 )
 
 type projectIn struct {
-	Name        string            `sidera:"name,required"`
+	Name        string            `sidera:"name,required" doc:"the name of the project"`
 	State       string            `sidera:"state,enum=present|absent,default=present" doc:"present or absent"`
 	Exact       bool              `sidera:"exact" doc:"remove the config keys the course does not give, except the owner key and LXD's volatile.*"`
 	Description *string           `sidera:"description" doc:"the description; unset keeps the one there is"`
@@ -20,7 +20,7 @@ type projectIn struct {
 }
 
 type networkIn struct {
-	Name        string            `sidera:"name,required"`
+	Name        string            `sidera:"name,required" doc:"the name of the network"`
 	State       string            `sidera:"state,enum=present|absent,default=present" doc:"present or absent"`
 	Exact       bool              `sidera:"exact" doc:"remove the config keys the course does not give, except the owner key and LXD's volatile.*"`
 	Description *string           `sidera:"description" doc:"the description; unset keeps the one there is"`
@@ -29,7 +29,7 @@ type networkIn struct {
 }
 
 type storagePoolIn struct {
-	Name        string            `sidera:"name,required"`
+	Name        string            `sidera:"name,required" doc:"the name of the storage pool"`
 	State       string            `sidera:"state,enum=present|absent,default=present" doc:"present or absent"`
 	Exact       bool              `sidera:"exact" doc:"remove the config keys the course does not give, except the owner key and LXD's volatile.*"`
 	Description *string           `sidera:"description" doc:"the description; unset keeps the one there is"`
@@ -40,7 +40,7 @@ type storagePoolIn struct {
 
 type storageVolumeIn struct {
 	Pool        string            `sidera:"pool,required" doc:"the storage pool"`
-	Name        string            `sidera:"name,required"`
+	Name        string            `sidera:"name,required" doc:"the name of the volume"`
 	State       string            `sidera:"state,enum=present|absent,default=present" doc:"present or absent"`
 	Exact       bool              `sidera:"exact" doc:"remove the config keys the course does not give, except the owner key and LXD's volatile.*"`
 	Description *string           `sidera:"description" doc:"the description; unset keeps the one there is"`
@@ -50,7 +50,7 @@ type storageVolumeIn struct {
 }
 
 type profileIn struct {
-	Name        string                       `sidera:"name,required"`
+	Name        string                       `sidera:"name,required" doc:"the name of the profile"`
 	State       string                       `sidera:"state,enum=present|absent,default=present" doc:"present or absent"`
 	Exact       bool                         `sidera:"exact" doc:"remove the config keys and devices the course does not give, except the owner key and LXD's volatile.*"`
 	Description *string                      `sidera:"description" doc:"the description; unset keeps the one there is"`

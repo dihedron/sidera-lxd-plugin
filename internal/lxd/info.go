@@ -22,8 +22,8 @@ var collections = map[string]string{
 }
 
 type infoIn struct {
-	Kind string `sidera:"kind,required,enum=project|network|storage_pool|storage_volume|profile|instance"`
-	Name string `sidera:"name,required"`
+	Kind string `sidera:"kind,required,enum=project|network|storage_pool|storage_volume|profile|instance" doc:"what to read"`
+	Name string `sidera:"name,required" doc:"its name"`
 	Pool string `sidera:"pool" doc:"the storage pool, for a storage_volume"`
 }
 
@@ -32,7 +32,7 @@ type queryIn struct {
 }
 
 type objectOut struct {
-	Exists bool   `sidera:"exists"`
+	Exists bool   `sidera:"exists" doc:"the object is there"`
 	JSON   string `sidera:"json,known_after_apply" doc:"the object as LXD gives it, for json.decode"`
 }
 
