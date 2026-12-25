@@ -1,0 +1,56 @@
+= The sidera-lxd-plugin Manual
+sidera
+:doctype: book
+:lang: en
+:toc:
+:toclevels: 1
+:sectnums:
+:imagesdir: common/artwork
+:title-page:
+:title-logo-image: image:logo.png[width=150pt]
+:description: sidera-lxd-plugin is the LXD plugin of sidera: courses that manage LXD's projects, networks, storage, profiles, instances and snapshots, and a source of the fleet
+
+[preface]
+== About this manual
+
+It describes sidera-lxd-plugin version {revnumber}, built on {revdate}.
+
+sidera-lxd-plugin is the LXD plugin of sidera, the agentless automation engine: https://github.com/dihedron/sidera-lxd-plugin[]. Its operations manage LXD through LXD's API, on the local Unix socket or on a remote server over HTTPS, and it can list the instances of a project as the hosts of a fleet. Copyright © 2025–2026 Andrea Funtò; the plugin is licensed under the GNU Affero General Public License, version 3 only. Cardo, the face of this manual, is under the SIL Open Font License 1.1. The manual is set by aldvs, in the `sidera` theme.
+
+The manual has three parts. Setup says what a release holds, how to check and install it, and how to give the plugin access to LXD. Operation says how courses use its operations and its fleet source, and holds the reference of every operation and setting. Architecture and design says how the plugin is built, for whoever reads its code, and holds its threat model. sidera's own manual covers the engine: courses, the fleet, secrets and the logbook.
+
+= Setup
+
+include::manual/11-what-it-is.adoc[]
+
+include::manual/12-installing.adoc[]
+
+include::manual/13-lxd-access.adoc[]
+
+= Operation
+
+include::manual/21-endpoints.adoc[]
+
+include::manual/22-objects.adoc[]
+
+include::manual/23-instances.adoc[]
+
+include::manual/24-inside-instances.adoc[]
+
+include::manual/25-the-rest-of-the-api.adoc[]
+
+include::manual/26-fleet-source.adoc[]
+
+include::manual/27-errors-and-limits.adoc[]
+
+include::manual/28-reference.adoc[]
+
+= Architecture and design
+
+include::manual/31-the-code.adoc[]
+
+include::manual/32-decisions.adoc[]
+
+include::manual/33-threat-model.adoc[]
+
+include::manual/34-tests-and-lab.adoc[]

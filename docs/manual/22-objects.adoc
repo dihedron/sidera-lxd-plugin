@@ -1,0 +1,32 @@
+== Objects
+
+Projects, networks, storage pools, storage volumes and profiles each have an idempotent operation: `lxd.project`, `lxd.network`, `lxd.storage_pool`, `lxd.storage_volume` and `lxd.profile`. Each keeps one object, by `name`, as the course says, with `state = "present"` (the default) or `"absent"`.
+
+[source,python]
+----
+lx = lxd.connect(project = "lab", owner = "user.sidera-lab")
+lxd.storage_pool(lx, name = "lab", driver = "dir")
+lxd.storage_volume(lx, pool = "lab", name = "cache", size = "10GiB")
+lxd.network(lx, name = "lab0",
+            config = {"ipv4.address": "203.0.113.1/24", "ipv4.nat": "true"})
+lxd.profile(lx, name = "small",
+            config = {"limits.cpu": "2", "limits.memory": "2GiB"},
+            devices = {"root": {"type": "disk", "path": "/", "pool": "lab"}})
+lxd.project(lx, name = "scratch", features = {"images": False}, state = "absent")
+----
+
+=== How they compare
+
+* `config` is compared key by key: the keys the course gives are set, and the others stay as they are. With `exact = True`, the keys the course does not give are removed, except the owner key and LXD's own `volatile.*`.
+* A profile's `devices` are set each whole: a device the course gives replaces the one of that name. With `exact = True`, the devices the course does not give are removed too.
+* `description` unset keeps the one there is.
+* What only the creation sets is never changed in place: a project's `features`, a network's `type`, a pool's `driver` and `source`, a volume's `content_type`. A different value fails with `precondition`, naming the argument: delete the object first, in sight, to make it anew.
+* A config key ending in `.address` asked as `auto`, such as a network's `ipv6.address`, is kept as the address LXD chose: setting `auto` again would make LXD choose another, and a second run would change it.
+
+Each operation reports a change only when it makes one, and `sidera course simulate` shows the change as a diff: a `+` line for an object made, `-` for one deleted, `~` with the keys for one changed.
+
+=== Owner and concurrency
+
+With an `owner` on the endpoint, every object the operation creates gets that key set to `yes`. An object that lacks it is read, but never changed or deleted: the operation fails with `precondition`, saying that the course does not own it.
+
+Every change carries the ETag of what the operation read. If someone else changed the object in the meantime, another course or a person with `lxc`, LXD refuses the change and the operation fails with `concurrent_modification`. Nothing is overwritten silently: run the course again, and it reads the object afresh.

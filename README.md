@@ -86,7 +86,6 @@ Known limits:
 - The fleet source counts any error reading `/etc/ssh` of a virtual machine as an agent that does not answer: the host is then checked against `known_hosts`.
 - A `PATCH` of a group in LXD 5.21 drops the permissions it already has instead of keeping them; `lxd.object` uses PUT. The bug is in LXD, not reported yet.
 - Six advisories of the LXD daemon are listed in `.govulncheck-ignore`: they are in code of LXD's module that the plugin does not run.
-- The guides are not written yet (sidera's backlog, B-30).
 
 ## Install
 

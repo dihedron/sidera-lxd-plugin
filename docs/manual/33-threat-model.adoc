@@ -1,0 +1,50 @@
+== Threat model
+
+=== Assets and boundaries
+
+The plugin holds access to LXD: the socket, or a client certificate and its key. Either is as much as root on the LXD host, and over every instance on it. It runs as a child process of sidera, which checks its binary against the hash pinned in `sidera.lock`, starts it with an empty environment, and gives it the secrets of the endpoints that a course declares, nothing else. The plugin never holds SSH credentials: logins to the hosts it lists are sidera's.
+
+The boundaries: the operator and the course trust the plugin; the plugin trusts LXD's API only as far as the pinned server certificate or the socket vouches for it; what is inside an instance (files, command output, config keys set by others) is untrusted input.
+
+=== Threats
+
+[cols="2,3,2"]
+|===
+| Threat | Mitigation | Residual risk
+
+| The plugin, faulty or malicious, does what LXD allows
+| sidera pins its hash, empties its environment and gives it only declared secrets
+| Whatever the access given to LXD allows. `owner` guards against mistakes, not against the plugin
+
+| A course deletes or changes what it does not own
+| `owner`: objects without the key are never changed or deleted; `project` is explicit; no operation acts on all objects at once
+| Without `owner`, the course can touch every object of the project; anyone with access to LXD can set the key
+
+| Someone in the middle answers for a remote LXD
+| HTTPS only, with a pinned `server_cert`: no plain HTTP, no system CA, no trust on first use
+| Whoever holds the server's private key
+
+| The client key, or a secret given to `exec` or `file_put`, leaks
+| `client_key`, `secret_env` and `secret_data` are secrets: sidera redacts them in events, results and the logbook; the key stays in the plugin's memory; errors never carry the argv or the environment of `exec`
+| Output of a command that transforms a secret is not recognised
+
+| A hostile or broken server, or instance, sends huge or malformed answers
+| LXD's client decodes the API; the plugin bounds what it reads itself (`max_output`, `max_bytes`, 16 KiB per host key file) and fuzzes its comparison of objects
+| The client's own limits
+
+| A long operation hangs a run
+| Every request and wait ends with the operation's deadline
+| An LXD operation already started may finish after the run
+
+| Someone with access to LXD changes an instance's `user.sidera.*` keys, to send a course to another address or user
+| The fleet is built once per run and shown by `sidera fleet show`; host keys read through LXD bind the name to the instance they were read from
+| Access to LXD is root on the LXD host already
+
+| The source vouches for the wrong host key
+| Keys are read through LXD's API, never over the network SSH uses
+| Root inside an instance can put any key in its own files: it is that instance's key
+
+| An instance is built from an image someone replaced
+| `image` takes a fingerprint as well as an alias; images come from the server the course names, over HTTPS
+| An alias trusts that server
+|===

@@ -1,0 +1,28 @@
+== Endpoints
+
+Every operation of `lxd` takes an endpoint first: one LXD, in one project, made by `lxd.connect`. A course may hold several, for several servers or projects.
+
+[source,python]
+----
+load("@op//lxd", "lxd")
+
+def main(ctx):
+    # the local LXD, on its Unix socket
+    lx = lxd.connect(project = "lab", owner = "user.sidera-lab")
+
+    # a remote LXD over HTTPS
+    far = lxd.connect(
+        url = "https://lxd.example.org:8443",
+        client_cert = secret("file:certs/client.crt"),
+        client_key = secret("file:certs/client.key"),
+        server_cert = secret("file:certs/server.crt"),
+        project = "lab",
+    )
+    return json.decode(lxd.query(far, path = "/1.0").out.json)["api_version"]
+----
+
+`lxd.connect` connects, and checks that the project exists: a project that is not there fails at once, naming it. Give `socket` or `url`, not both; `client_cert`, `client_key` and `server_cert` go with `url` only, and all three are needed. They are secrets: `secret("file:…")` reads them from files of the project, `secret("env:…")` from the environment, and none of them appears in an event, a result or the logbook.
+
+`project` (default `default`) is the project of every operation on the endpoint. `owner` is the config key that marks what the course owns, and starts with `user.` (<<The owner key>>).
+
+An endpoint lives as long as the run. Its operations run on the controller, not on a host of the fleet: they need no `_become`, and the lease of a host does not cover them.

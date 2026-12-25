@@ -1,0 +1,17 @@
+== Tests and the lab
+
+=== Unit tests
+
+`make test` runs them with coverage and the race detector. A fake of LXD's API, on `httptest`, answers the plugin's requests in `internal/lxd/fake_test.go`, synchronously and asynchronously, with ETags and errors, on a Unix socket and over HTTPS. Every idempotent operation passes the harness of sidera's SDK, `sdktest.Idempotent`, against it: apply, then check again, which must report no change. The fleet source is checked against instances of every kind: no address, a bad port, a key that is not a public key, a stopped virtual machine without an agent.
+
+`make fuzz` runs the fuzz targets, such as the comparison of `lxd.object`'s `body` with an object; `go test` runs their seeds anyway.
+
+=== The lab
+
+`make lab` runs the operations against the LXD of the machine, in a project of their own, `sidera-plugin-test`, which the test makes and removes: a storage pool of that name, a bridge `sptest0` without addresses, an Alpine container (downloaded) and an Alpine virtual machine (when the machine has the image), and, for the fleet source, an Alpine container with `sshd` on a NAT bridge `sptest-net`. Every operation runs twice, the second changing nothing, and `owner` refuses an object without its key. When LXD listens on HTTPS (`lxc config set core.https_address 127.0.0.1:8443`), the same runs over HTTPS too, with a client certificate trusted for that project only, removed at the end. The lab never touches another project.
+
+sidera's own soak run, in its repository, runs for hours on a lab of about 55 instances whose fleet comes from the plugin, and makes, changes and deletes instances through `lxd.instance` while it runs.
+
+=== Releasing
+
+`RELEASING.md` says how: a tag `vX.Y.Z`, pushed by `make release-patch`, `release-minor` or `release-major`, runs the Release workflow, which builds this manual with the tag's version, the archives for every platform and their SBOMs, and signs `checksums.txt`, which covers them all, with the plugin's packaging key. Before a tag, the README's Status says what is new.

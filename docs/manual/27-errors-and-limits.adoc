@@ -1,0 +1,39 @@
+== Errors and limits
+
+=== Error kinds
+
+A failed operation has a kind, which sidera shows with its message and keeps in the logbook; a course can test it with `attempt`. The messages name the LXD (its socket or URL), the object and the call.
+
+[cols="1,3"]
+|===
+| Kind | Meaning, and what to do
+
+| `invalid_argument`
+| The call or the setting is wrong: `socket` with `url`, certificates without `url`, an `owner` or a `select` that does not start with `user.`, a `path` outside the API, a `body` that is not a JSON object, both `data` and `secret_data`, a mode that is not octal, an object to make without what its creation needs (a storage pool without `driver`), or a `user.sidera.*` key whose value does not parse. Fix the course or the instance; a simulation shows it before apply.
+
+| `endpoint_unreachable`
+| No socket was given and none of the default ones exists. Give `socket`, or `url` for a remote LXD.
+
+| `not_found`
+| The instance, snapshot or file that the operation acts on is not there. `lxd.info` and `lxd.query` never fail so: they give `exists = False`.
+
+| `precondition`
+| The object cannot be changed as asked: a field that only the creation sets has another value, the object lacks the owner key, a file is longer than `max_bytes`, a path is not a file, or a host key file is too long. In a simulation, it is reported as a warning.
+
+| `concurrent_modification`
+| Someone changed or made the object between the operation's read and its change (<<Owner and concurrency>>). Run the course again.
+
+| `timeout`
+| A wait ended with the operation's deadline, such as `wait_agent` on a virtual machine whose agent never came up. Give the call a longer `_timeout`, or look at the instance.
+
+| `lxd`
+| LXD refused the call or failed it: its message follows, such as an image that is not there, a full pool or a certificate it does not trust.
+|===
+
+=== Known limits
+
+* On an instance that exists, `image` is compared only when it is a fingerprint, not an alias.
+* The fleet source counts any error reading `/etc/ssh` of a virtual machine as an agent that does not answer: the host is then checked against `known_hosts`.
+* A PATCH of a group in LXD 5.21 drops the permissions it already has, instead of keeping them; `lxd.object` uses PUT. The bug is in LXD, not reported yet.
+* Some advisories of LXD's daemon are listed in `.govulncheck-ignore`: they are in code of LXD's module that the plugin does not run.
+* Incus is not supported, and clustering, images as objects, migration between servers and interactive consoles have no operation of their own; `lxd.object` and `lxd.query` reach much of the rest.

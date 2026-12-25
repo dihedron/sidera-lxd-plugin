@@ -1,0 +1,23 @@
+== What the plugin is
+
+sidera-lxd-plugin adds the namespace `lxd` to sidera. Its operations manage LXD through LXD's API, from the controller: projects, networks, storage pools and volumes, profiles, instances (containers and virtual machines) and snapshots, and commands and files inside instances. A course reaches LXD on the controller's Unix socket, or a remote LXD over HTTPS with a client certificate; it never needs SSH to the LXD host or to the instances.
+
+The same plugin is also a source of the fleet: it lists the instances of a project as hosts, with their addresses, groups, variables and SSH host keys, so that a course can log in to the machines another course has made.
+
+=== What it needs
+
+* sidera 0.7.0 or later. The plugin is built on sidera's SDK of that release; older releases ignore the hosts it marks unreachable.
+* LXD, local or remote. The plugin is tested on LXD 5.21 LTS; Incus is not a target.
+* On the controller, access to LXD's socket, or a client certificate that the remote LXD trusts (<<LXD access>>).
+
+The operations run on the controller, so the plugin runs where sidera does: Linux, macOS or Windows, on amd64 or arm64. LXD's socket is on Linux only: elsewhere, a course reaches a remote LXD over HTTPS.
+
+=== What a release holds
+
+Each release, on https://github.com/dihedron/sidera-lxd-plugin/releases[GitHub], holds:
+
+* an archive for each platform, `sidera-lxd-plugin_VERSION_OS_ARCH.tar.gz` (`.zip` for Windows), with the binary `sidera-lxd`, the licence and the README;
+* the source archive, `sidera-lxd-plugin_VERSION_source.tar.gz`;
+* a software bill of materials for each archive;
+* this manual, `sidera-lxd-plugin-manual-VERSION.pdf`;
+* `checksums.txt`, the SHA-256 of every file above, and `checksums.txt.asc`, its signature.
