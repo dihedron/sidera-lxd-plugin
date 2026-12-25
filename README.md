@@ -8,7 +8,11 @@ The design is in sidera's repository: [sidera-lxd-plugin.md](https://github.com/
 
 ## Status
 
-Version 0.4.1, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.7.0 or later.
+Version 0.4.2, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.7.0 or later.
+
+New in 0.4.2:
+
+- **`wait_agent` starts again an instance that stopped**: a virtual machine that reboots in its first boot can stay stopped, when LXD fails to bring it back. Before, the operation waited until its deadline. Now an instance that stays stopped for about 30 seconds is started again, once, and the operation reports the change. If it stops again, the operation fails with `lxd`.
 
 New in 0.4.1:
 
