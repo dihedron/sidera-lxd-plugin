@@ -8,7 +8,16 @@ The design is in sidera's repository: [sidera-lxd-plugin.md](https://github.com/
 
 ## Status
 
-Version 0.4.2, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.7.0 or later.
+Version 0.5.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.12.0 or later.
+
+New in 0.5.0:
+
+- **The plugin says which versions of sidera it works with**: sidera 0.12.0 compares it before it installs or starts a plugin, and refuses one that does not say it, such as the earlier versions of this one.
+
+Before upgrading:
+
+- Install sidera 0.12.0, then this plugin: `sidera plugin install lxd@0.5.0 FILE`.
+- A course that loads `@op//lxd` says which versions of the plugin it works with: `REQUIRES = requires(sidera = ">=0.12.0", plugins = {"lxd": ">=0.5.0"})`.
 
 New in 0.4.2:
 
@@ -115,6 +124,8 @@ From source, `make` builds it into `dist/` (see Build).
 
 ```python
 load("@op//lxd", "lxd")
+
+REQUIRES = requires(sidera = ">=0.12.0", plugins = {"lxd": ">=0.5.0"})
 
 def main(ctx):
     # The local LXD, on its Unix socket (the snap's, or /var/lib/lxd/unix.socket).
