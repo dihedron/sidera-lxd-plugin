@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/canonical/lxd v0.0.0-20261221204340-aab179711dbc
-	github.com/dihedron/sidera v0.7.0
+	github.com/dihedron/sidera v0.12.0
 	github.com/jessevdk/go-flags v1.6.1
 	github.com/joho/godotenv v1.5.1
 	golang.org/x/crypto v0.62.0
@@ -54,4 +54,5 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261221170044-6871568f69e5 // indirect
 	google.golang.org/grpc v1.86.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
+	mvdan.cc/sh/v3 v3.15.0 // indirect
 )
