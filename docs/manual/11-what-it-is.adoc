@@ -6,7 +6,7 @@ The same plugin is also a source of the fleet: it lists the instances of a proje
 
 === What it needs
 
-* sidera 0.12.0 or later. The plugin says so itself, and an older sidera does not check it.
+* sidera 0.13.0 or later. The plugin says so itself, and an older sidera does not check it.
 * LXD, local or remote. The plugin is tested on LXD 5.21 LTS; Incus is not a target.
 * On the controller, access to LXD's socket, or a client certificate that the remote LXD trusts (<<LXD access>>).
 

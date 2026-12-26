@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/canonical/lxd v0.0.0-20261221204340-aab179711dbc
-	github.com/dihedron/sidera v0.12.0
+	github.com/dihedron/sidera v0.13.0
 	github.com/jessevdk/go-flags v1.6.1
 	github.com/joho/godotenv v1.5.1
 	golang.org/x/crypto v0.62.0
