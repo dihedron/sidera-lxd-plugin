@@ -14,7 +14,7 @@ func Plugin() *sdk.Plugin {
 	return &sdk.Plugin{
 		Name:    "lxd",
 		Version: metadata.VersionMajor + "." + metadata.VersionMinor + "." + metadata.VersionPatch,
-		Sidera:  ">=0.12.0",
+		Sidera:  "[0.13.0,)",
 		Doc:     "Manages LXD: projects, networks, storage, profiles, instances and snapshots.",
 		Fleet:   sdk.FleetList[fleetIn](list),
 		Namespaces: []sdk.Namespace{{

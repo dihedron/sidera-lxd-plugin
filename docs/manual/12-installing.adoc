@@ -33,7 +33,7 @@ VERSION is the release's, such as {revnumber}, without a `v`.
 ----
 load("@op//lxd", "lxd")
 
-REQUIRES = requires(sidera = ">=0.12.0", plugins = {"lxd": ">=0.5.0"})
+REQUIRES = requires(sidera = "[0.13.0,)", plugins = {"lxd": "[0.6.0,)"})
 ----
 
 `sidera operation list` names the operations of `lxd` with the others, and `sidera operation show lxd.instance` shows the arguments and outputs of one of them, as <<Reference>> does.
