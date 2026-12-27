@@ -8,7 +8,7 @@
 | A course makes and resets machines without a shell on the LXD host, and the same calls reach a local or a remote LXD. The operations are API operations of sidera: they run in the plugin, on an endpoint.
 
 | LXD's own Go client
-| It handles LXD's operations, exec, files, image copies and certificates. Its module is under the AGPL-3.0, and so is the plugin; sidera stays MIT, because it runs the plugin as a program of its own and speaks to it over gRPC.
+| It handles LXD's operations, exec, files, image copies and certificates. Its module is under the AGPL-3.0, and so is the plugin. sidera, which was MIT up to 0.15.0, runs the plugin as a program of its own and speaks to it over gRPC.
 
 | One idempotent operation per kind of object, with `state`; actions not idempotent
 | As the core operations of sidera: a second run changes nothing, and what cannot be idempotent (`exec`, `restore`) always counts as a change, in sight.

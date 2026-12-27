@@ -263,4 +263,4 @@ Building needs Go (the version in `go.mod`), [GoReleaser](https://goreleaser.com
 
 ## License
 
-AGPL-3.0-only; see [LICENSE](LICENSE). The plugin links LXD's Go client, which is under the same license. sidera itself is MIT: it runs the plugin as a separate program.
+AGPL-3.0-only; see [LICENSE](LICENSE). The plugin links LXD's Go client, which is under the same license. sidera is under the same license, and runs the plugin as a separate program.
