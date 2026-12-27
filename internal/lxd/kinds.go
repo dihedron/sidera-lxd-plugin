@@ -102,17 +102,17 @@ func (in profileIn) want() want {
 }
 
 // object is the operation that keeps one kind of object as the course says.
-func object[In interface{ want() want }](name, doc string) sdk.Operation {
-	return keep(name, doc, func(ctx context.Context, s *session, in In, write bool) (sdk.Plan[objectOut], error) {
+func object[In interface{ want() want }](name string) sdk.Operation {
+	return keep(name, func(ctx context.Context, s *session, in In, write bool) (sdk.Plan[objectOut], error) {
 		return s.reconcile(ctx, in.want(), write)
 	})
 }
 
-// keep is an idempotent operation: f says what it would change, and with
+// keep is an operation that ensures a state: f says what it would change, and with
 // write changes it.
-func keep[In, Out any](name, doc string, f func(ctx context.Context, s *session, in In, write bool) (sdk.Plan[Out], error)) sdk.Operation {
+func keep[In, Out any](name string, f func(ctx context.Context, s *session, in In, write bool) (sdk.Plan[Out], error)) sdk.Operation {
 	run := func(write bool) func(sdk.Ctx, *session, In) (sdk.Plan[Out], error) {
 		return func(ctx sdk.Ctx, s *session, in In) (sdk.Plan[Out], error) { return f(ctx, s, in, write) }
 	}
-	return sdk.APIOp[*session, In, Out]{Name: name, Doc: doc, Idempotent: true, Check: run(false), Fused: run(true)}
+	return sdk.APIOp[*session, In, Out]{Name: name, Doc: doc(name), Effect: sdk.Ensures, Check: run(false), Fused: run(true)}
 }

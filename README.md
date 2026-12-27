@@ -8,7 +8,17 @@ The design is in sidera's repository: [sidera-lxd-plugin.md](https://github.com/
 
 ## Status
 
-Version 0.6.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.13.0 or later.
+Version 0.7.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.17.0 or later.
+
+New in 0.7.0:
+
+- **Every operation says what it does to LXD**: `info`, `query`, `file_get` and `exec_query` read, `exec` and `restore` act, and the others ensure a state. `sidera course show` and `course preflight` (sidera 0.17.0) say from it what a course can do. That `exec_query` only reads is the word of whoever wrote its command.
+- **Every operation is documented in full**: what it does, when it fails, and an example, in `sidera operation show` and in the manual.
+
+Before upgrading:
+
+- Install sidera 0.17.0, then this plugin: `sidera plugin install lxd@0.7.0 FILE`.
+- Nothing to change in courses, unless the range that `REQUIRES` gives for the plugin excludes 0.7.0.
 
 New in 0.6.0:
 
@@ -134,7 +144,7 @@ From source, `make` builds it into `dist/` (see Build).
 ```python
 load("@op//lxd", "lxd")
 
-REQUIRES = requires(sidera = "[0.13.0,)", plugins = {"lxd": "[0.6.0,)"})
+REQUIRES = requires(sidera = "[0.17.0,)", plugins = {"lxd": "[0.7.0,)"})
 
 def main(ctx):
     # The local LXD, on its Unix socket (the snap's, or /var/lib/lxd/unix.socket).
@@ -157,7 +167,7 @@ def main(ctx):
     return api["api_version"]
 ```
 
-Projects, networks, storage pools, storage volumes and profiles each have an idempotent operation, with `state = "present"` (the default) or `"absent"`:
+Projects, networks, storage pools, storage volumes and profiles each have an operation that ensures it, with `state = "present"` (the default) or `"absent"`:
 
 ```python
     lx = lxd.connect(project = "lab", owner = "user.sidera-lab")

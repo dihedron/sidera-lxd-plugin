@@ -143,6 +143,9 @@ func cell(s string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(s, "|", "\\|"), "https://", "\\https://")
 }
 
+// lowerFirst is a sentence that goes on after another word.
+func lowerFirst(s string) string { return strings.ToLower(s[:1]) + s[1:] }
+
 // table writes the fields of a schema; an input that may be left out, with
 // no default, is optional[...], as sidera makes it.
 func table(t *testing.T, b *strings.Builder, title, where string, s *pluginv1.Schema, input bool) {
@@ -196,22 +199,39 @@ func TestOperationReference(t *testing.T) {
 		kind := strings.ToLower(strings.TrimPrefix(o.GetKind().String(), "OPERATION_KIND_"))
 		traits := []string{kind}
 		if o.GetKind() != pluginv1.OperationKind_OPERATION_KIND_CONNECT {
-			if o.GetIdempotent() {
-				traits = append(traits, "idempotent")
-			} else {
-				traits = append(traits, "not idempotent: always a change")
+			switch o.GetEffect() {
+			case pluginv1.Effect_EFFECT_READS:
+				if traits = append(traits, "reads"); o.GetClaimed() {
+					traits = append(traits, "as the author of its command says")
+				}
+			case pluginv1.Effect_EFFECT_ENSURES:
+				traits = append(traits, "ensures")
+			default:
+				traits = append(traits, "acts: always a change")
 			}
 		}
 		if to := o.GetDefaultTimeout(); to != "" {
 			traits = append(traits, "timeout "+to)
 		}
-		doc := strings.TrimSuffix(strings.TrimSpace(o.GetDoc()), ".")
+		doc := strings.TrimSpace(o.GetDoc())
 		if doc == "" {
 			t.Errorf("%s has no doc", name)
 		}
-		fmt.Fprintf(&b, "\n=== %s\n\n%s.\n\n_%s._\n", name, cell(doc), strings.Join(traits, ", "))
+		doc, example, _ := strings.Cut(doc, "\n\nExample:\n")
+		doc, fails, _ := strings.Cut(doc, "\n\nFails:\n")
+		summary, more, _ := strings.Cut(doc, "\n\n")
+		fmt.Fprintf(&b, "\n=== %s\n\n%s.\n\n_%s._\n", name, cell(strings.TrimSuffix(summary, ".")), strings.Join(traits, ", "))
+		if more != "" {
+			fmt.Fprintf(&b, "\n%s\n", cell(more))
+		}
 		table(t, &b, "Arguments", name, o.GetInput(), true)
 		table(t, &b, "Output", name, o.GetOutput(), false)
+		if fails != "" {
+			fmt.Fprintf(&b, "\n*Fails* %s\n", cell(lowerFirst(strings.TrimSpace(fails))))
+		}
+		if example != "" {
+			fmt.Fprintf(&b, "\n[source,python]\n----\n%s\n----\n", strings.TrimPrefix(strings.ReplaceAll(example, "\n  ", "\n"), "  "))
+		}
 	}
 	if len(m.GetConfig().GetFields()) > 0 {
 		b.WriteString("\n=== Settings of the plugin\n\nUnder `plugins.lxd` in `sidera.yaml`.\n")

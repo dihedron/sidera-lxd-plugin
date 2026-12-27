@@ -10,8 +10,8 @@
 | LXD's own Go client
 | It handles LXD's operations, exec, files, image copies and certificates. Its module is under the AGPL-3.0, and so is the plugin. sidera, which was MIT up to 0.15.0, runs the plugin as a program of its own and speaks to it over gRPC.
 
-| One idempotent operation per kind of object, with `state`; actions not idempotent
-| As the core operations of sidera: a second run changes nothing, and what cannot be idempotent (`exec`, `restore`) always counts as a change, in sight.
+| One operation that ensures a state per kind of object, with `state`; actions apart
+| As the core operations of sidera: a second run changes nothing, and what cannot be so (`exec`, `restore`) always counts as a change, in sight.
 
 | Keys compared one by one, unless `exact`
 | A course says what it cares about; what LXD or a person adds, such as `volatile.*`, stays.

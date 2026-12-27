@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/canonical/lxd v0.0.0-20261221204340-aab179711dbc
-	github.com/dihedron/sidera v0.13.0
+	github.com/dihedron/sidera v0.17.0
 	github.com/jessevdk/go-flags v1.6.1
 	github.com/joho/godotenv v1.5.1
 	golang.org/x/crypto v0.62.0
@@ -42,7 +42,7 @@ require (
 	go.opentelemetry.io/otel/log v1.48.0 // indirect
 	go.opentelemetry.io/otel/metric v1.48.0 // indirect
 	go.opentelemetry.io/otel/trace v1.48.0 // indirect
-	go.starlark.net v0.0.0-20261216210017-a2370b75088e // indirect
+	go.starlark.net v0.0.0-20261221180255-43101ead1d42 // indirect
 	go.yaml.in/yaml/v2 v2.4.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/net v0.65.0 // indirect
