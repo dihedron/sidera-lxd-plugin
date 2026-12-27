@@ -48,7 +48,7 @@
 * `*.mk` - The build: `go.mk`, `help.mk` and `release.mk` are identical in sidera, raphael, veho and ligo (keep them in sync with those copies); `Makefile` and `custom.mk` hold this project's settings and targets. Run `make help`.
 
 ## Project Notes
-* **License:** AGPL-3.0-only, because the plugin links LXD's Go client (`github.com/canonical/lxd/client`), which is AGPL-3.0. sidera stays MIT: it talks to the plugin over gRPC, as to a separate program. Do not copy code from this repository into sidera's.
+* **License:** AGPL-3.0-only, because the plugin links LXD's Go client (`github.com/canonical/lxd/client`), which is AGPL-3.0. sidera is under the same license (MIT up to 0.15.0), and talks to the plugin over gRPC, as to a separate program. Do not copy code from this repository into sidera's.
 * **The plugin holds root of its LXD hosts:** access to LXD's socket, or a trusted client certificate, is root there. Every change goes through `owner` (objects without the tag are read, never changed or deleted) and an explicit project; no operation acts on all objects at once. Secrets (`client_key`, `secret_env`, `secret_data`) never appear in results, events or errors.
 * **Remote and local alike:** every operation works through the Unix socket and over HTTPS with a pinned server certificate; there is no trust on first use and no plain HTTP.
 * **Idempotency:** an object operation's second run changes nothing; what LXD only sets at creation (an instance's image, a pool's driver) is never changed in place: a different value is a `precondition` error.
