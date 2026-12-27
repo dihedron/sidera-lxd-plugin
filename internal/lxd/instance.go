@@ -300,7 +300,7 @@ func (s *session) answering(ctx context.Context, path string) (*current, bool, e
 }
 
 func instanceOp() sdk.Operation {
-	return keep("instance", "Keep an instance as the course says: running, stopped or absent", func(ctx context.Context, s *session, in instanceIn, write bool) (sdk.Plan[instanceOut], error) {
+	return keep("instance", func(ctx context.Context, s *session, in instanceIn, write bool) (sdk.Plan[instanceOut], error) {
 		return s.instance(ctx, in, write)
 	})
 }

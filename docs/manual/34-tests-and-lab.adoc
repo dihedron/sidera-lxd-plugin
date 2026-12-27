@@ -2,7 +2,7 @@
 
 === Unit tests
 
-`make test` runs them with coverage and the race detector. A fake of LXD's API, on `httptest`, answers the plugin's requests in `internal/lxd/fake_test.go`, synchronously and asynchronously, with ETags and errors, on a Unix socket and over HTTPS. Every idempotent operation passes the harness of sidera's SDK, `sdktest.Idempotent`, against it: apply, then check again, which must report no change. The fleet source is checked against instances of every kind: no address, a bad port, a key that is not a public key, a stopped virtual machine without an agent.
+`make test` runs them with coverage and the race detector. A fake of LXD's API, on `httptest`, answers the plugin's requests in `internal/lxd/fake_test.go`, synchronously and asynchronously, with ETags and errors, on a Unix socket and over HTTPS. Every operation that ensures a state passes the harness of sidera's SDK, `sdktest.Idempotent`, against it: apply, then check again, which must report no change. The fleet source is checked against instances of every kind: no address, a bad port, a key that is not a public key, a stopped virtual machine without an agent.
 
 `make fuzz` runs the fuzz targets, such as the comparison of `lxd.object`'s `body` with an object; `go test` runs their seeds anyway.
 

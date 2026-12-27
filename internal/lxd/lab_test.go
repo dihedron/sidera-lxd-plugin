@@ -351,7 +351,7 @@ func TestLabFleet(t *testing.T) {
 	in := fleetIn{Project: labProject, Select: "user.sidera-plugin-test", HostKeys: true}
 	var f *sdk.Fleet
 	for deadline := time.Now().Add(time.Minute); ; time.Sleep(2 * time.Second) {
-		if f, err = list(t.Context(), in); err == nil || time.Now().After(deadline) {
+		if f, err = list(t.Context(), in); err == nil && len(f.Hosts) == 1 && f.Hosts[0].Address != "" || time.Now().After(deadline) {
 			break
 		}
 	}

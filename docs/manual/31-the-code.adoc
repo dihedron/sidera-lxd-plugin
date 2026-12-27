@@ -30,4 +30,4 @@ The plugin is a Go module of its own, `github.com/dihedron/sidera-lxd-plugin`, b
 * `internal/lxd/info.go` is `lxd.info` and `lxd.query`.
 * `internal/lxd/fleet.go` is the fleet source: one host per instance, and the host keys read through LXD's file API.
 
-Each idempotent operation has one function that says what it would change and, with apply, changes it, so Check and Apply cannot disagree. Readers (`info`, `query`, `file_get`, `exec_query`) are fused: one call, never a change.
+Each operation that ensures a state has one function that says what it would change and, with apply, changes it, so Check and Apply cannot disagree. Readers (`info`, `query`, `file_get`, `exec_query`) have a Check only, which never reports a change. The documentation of the operations is in `internal/lxd/docs/lxd.md`.

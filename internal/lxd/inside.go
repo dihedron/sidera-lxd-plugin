@@ -364,21 +364,16 @@ func (s *session) file(ctx context.Context, instance, name string, limit int) (*
 // insideOps are the operations on snapshots and inside instances.
 func insideOps() []sdk.Operation {
 	return []sdk.Operation{
-		keep("snapshot", "Keep a snapshot of an instance, or absent", func(ctx context.Context, s *session, in snapshotIn, write bool) (sdk.Plan[objectOut], error) {
+		keep("snapshot", func(ctx context.Context, s *session, in snapshotIn, write bool) (sdk.Plan[objectOut], error) {
 			return s.snapshot(ctx, in, write)
 		}),
-		sdk.APIOp[*session, restoreIn, doneOut]{Name: "restore", Doc: "Return an instance to a snapshot", Apply: restore},
-		sdk.APIOp[*session, execIn, execOut]{Name: "exec", Doc: "Run a command in an instance through LXD, not SSH, and give its status and output", Apply: execute},
-		sdk.APIOp[*session, execIn, execOut]{
-			Name: "exec_query", Doc: "Run a command that only looks, such as cloud-init status, in an instance through LXD; it never counts as a change", Idempotent: true,
-			Check: execQuery,
-			// never called: Check finds no change
-			Apply: execute,
-		},
-		keep("file_put", "Write a file in an instance, if its content, mode or owner differ", func(ctx context.Context, s *session, in filePutIn, write bool) (sdk.Plan[fileOut], error) {
+		sdk.APIOp[*session, restoreIn, doneOut]{Name: "restore", Doc: doc("restore"), Apply: restore},
+		sdk.APIOp[*session, execIn, execOut]{Name: "exec", Doc: doc("exec"), Apply: execute},
+		sdk.APIOp[*session, execIn, execOut]{Name: "exec_query", Doc: doc("exec_query"), Effect: sdk.Reads, Claimed: true, Check: execQuery},
+		keep("file_put", func(ctx context.Context, s *session, in filePutIn, write bool) (sdk.Plan[fileOut], error) {
 			return s.filePut(ctx, in, write)
 		}),
-		reader("file_get", "Read a file of an instance, such as a host key", fileGet),
+		reader("file_get", fileGet),
 		genericOp(),
 	}
 }

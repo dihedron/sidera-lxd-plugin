@@ -1,6 +1,6 @@
 == Objects
 
-Projects, networks, storage pools, storage volumes and profiles each have an idempotent operation: `lxd.project`, `lxd.network`, `lxd.storage_pool`, `lxd.storage_volume` and `lxd.profile`. Each keeps one object, by `name`, as the course says, with `state = "present"` (the default) or `"absent"`.
+Projects, networks, storage pools, storage volumes and profiles each have an operation that ensures them: `lxd.project`, `lxd.network`, `lxd.storage_pool`, `lxd.storage_volume` and `lxd.profile`. Each keeps one object, by `name`, as the course says, with `state = "present"` (the default) or `"absent"`.
 
 [source,python]
 ----

@@ -196,8 +196,7 @@ func fields(sign string, o map[string]any) string {
 }
 
 func genericOp() sdk.Operation {
-	return keep("object", "Keep any object of the API created with POST, changed with PUT and deleted with DELETE, such as a network ACL; only the fields of body are compared",
-		func(ctx context.Context, s *session, in genericIn, write bool) (sdk.Plan[objectOut], error) {
-			return s.generic(ctx, in, write)
-		})
+	return keep("object", func(ctx context.Context, s *session, in genericIn, write bool) (sdk.Plan[objectOut], error) {
+		return s.generic(ctx, in, write)
+	})
 }
