@@ -8,7 +8,16 @@ The design is in sidera's repository: [sidera-lxd-plugin.md](https://github.com/
 
 ## Status
 
-Version 0.7.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.17.0 or later.
+Version 0.8.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.17.0 or later.
+
+New in 0.8.0:
+
+- **A shutdown and a cut of the power are two states**: `lxd.instance` with `state = "stopped"` asks the system of the instance to shut down, as it did, and fails if it is not down after a minute. The new `state = "off"` cuts the power, as when a host fails, and what was only in memory is lost. An instance that is down is both.
+
+Before upgrading:
+
+- Install this plugin: `sidera plugin install lxd@0.8.0 FILE`. It needs sidera 0.17.0 or later, as 0.7.0 did.
+- Nothing to change in courses, unless the range that `REQUIRES` gives for the plugin excludes 0.8.0. A course that uses `off` asks for `"[0.8.0,)"`.
 
 New in 0.7.0:
 
@@ -112,7 +121,7 @@ New in 0.0.1:
 
 - **Endpoints**: `lxd.connect` on the Unix socket, or over HTTPS with a client certificate and a pinned server certificate; a project and an `owner` key for each.
 - **Objects**: projects, networks, storage pools and volumes, profiles and instances kept as a course says, with diffs, `exact`, ETags, and `owner` guarding what the course did not make; `lxd.object` for the rest of the API.
-- **Instances**: containers and virtual machines, running, stopped or absent, `wait_agent`, and their `ipv4` and `addresses`.
+- **Instances**: containers and virtual machines, running, stopped, off or absent, `wait_agent`, and their `ipv4` and `addresses`.
 - **Inside instances**, through LXD and not SSH: `lxd.exec` and `lxd.exec_query`, `lxd.file_put` and `lxd.file_get`, snapshots and `lxd.restore`; secrets never appear in results or events.
 - **Reading**: `lxd.info` and `lxd.query`.
 - **Signed releases**: archives for Linux, macOS and Windows.
@@ -144,7 +153,7 @@ From source, `make` builds it into `dist/` (see Build).
 ```python
 load("@op//lxd", "lxd")
 
-REQUIRES = requires(sidera = "[0.17.0,)", plugins = {"lxd": "[0.7.0,)"})
+REQUIRES = requires(sidera = "[0.17.0,)", plugins = {"lxd": "[0.8.0,)"})
 
 def main(ctx):
     # The local LXD, on its Unix socket (the snap's, or /var/lib/lxd/unix.socket).
@@ -179,12 +188,12 @@ Projects, networks, storage pools, storage volumes and profiles each have an ope
     lxd.project(lx, name = "scratch", features = {"images": False}, state = "absent")
 ```
 
-Instances, containers or virtual machines, are `running` (the default), `stopped` or `absent`:
+Instances, containers or virtual machines, are `running` (the default), `stopped` (shut down), `off` (with the power cut) or `absent`:
 
 ```python
     lxd.instance(lx, name = "web-01", type = "virtual-machine", image = "images:debian/12/cloud",
                  profiles = ["small"], config = {"security.secureboot": "false"}, wait_agent = True)
-    lxd.instance(lx, name = "old", state = "absent")    # stopped first
+    lxd.instance(lx, name = "old", state = "absent")    # the power is cut first
 ```
 
 - `image` is needed to create the instance. It is an alias or a fingerprint, on the endpoint's LXD, on `server` (with `protocol`), or after `images:`, `ubuntu:` or `ubuntu-daily:`.

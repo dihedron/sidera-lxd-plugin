@@ -86,17 +86,20 @@ Example:
 
 # lxd.instance
 
-Keeps a container or a virtual machine as the course says: running, stopped or absent.
+Keeps a container or a virtual machine as the course says: running, stopped, off or absent.
 
-It creates an instance that is missing, from image, and starts it. On one that is there, only the config keys, the devices and the profiles that the course gives are compared and set; with exact the other keys and devices go. An absent instance is stopped, and deleted with its snapshots and all it holds.
+It creates an instance that is missing, from image, and starts it. On one that is there, only the config keys, the devices and the profiles that the course gives are compared and set; with exact the other keys and devices go. An absent instance has its power cut, and is deleted with its snapshots and all it holds.
+
+stopped asks the system of the instance to shut down, and fails when it is not down after a minute. off cuts the power, and what was only in memory is lost, as when a host fails. An instance that is down is both.
 
 The addresses come from the instance, which may have none yet right after a start. In a simulation, those of an instance that would change are Unknown.
 
 Fails:
-  With invalid_argument when it is to be created and image is missing. With precondition when it has another type, or another image if image is a fingerprint, or when the endpoint has an owner and the instance lacks its key. With concurrent_modification when somebody else changed it meanwhile: run the course again. With timeout when wait_agent waits longer than the deadline of the call. With lxd when LXD refuses, such as for an image that is not there.
+  With invalid_argument when it is to be created and image is missing. With precondition when it has another type, or another image if image is a fingerprint, or when the endpoint has an owner and the instance lacks its key. With concurrent_modification when somebody else changed it meanwhile: run the course again. With timeout when wait_agent waits longer than the deadline of the call. With lxd when the instance does not shut down in a minute, or when LXD refuses, such as for an image that is not there.
 
 Example:
   web = lxd.instance(lx, name = "web-01", type = "virtual-machine", image = "ubuntu:24.04", profiles = ["small"], wait_agent = True)
+  lxd.instance(lx, name = "web-01", type = "virtual-machine", state = "stopped")
 
 # lxd.snapshot
 

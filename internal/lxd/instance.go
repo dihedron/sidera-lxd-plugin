@@ -19,7 +19,7 @@ import (
 
 type instanceIn struct {
 	Name        string                       `sidera:"name,required" doc:"the name of the instance"`
-	State       string                       `sidera:"state,enum=running|stopped|absent,default=running" doc:"running, stopped or absent; absent stops the instance first"`
+	State       string                       `sidera:"state,enum=running|stopped|off|absent,default=running" doc:"running; stopped, after a shutdown; off, with the power cut; or absent, which cuts the power first"`
 	Type        string                       `sidera:"type,enum=container|virtual-machine,default=container" doc:"container or virtual-machine; only the creation sets it"`
 	Image       string                       `sidera:"image" doc:"needed to create the instance: an alias or a fingerprint, on the server of the endpoint, on server, or after images:, ubuntu: or ubuntu-daily:, as images:alpine/3.20; only the creation uses it"`
 	Server      string                       `sidera:"server" doc:"the image server, such as https://images.lxd.canonical.com"`
@@ -183,16 +183,22 @@ func (s *session) keepInstance(ctx context.Context, in instanceIn, write bool) (
 			}
 		}
 		action, show := "stop", "Stopped"
-		if in.State == "running" {
+		change := map[string]any{"timeout": 60}
+		switch in.State {
+		case "running":
 			action, show = "start", "Running"
+		case "off":
+			show = "Stopped, with the power cut"
+			change = map[string]any{"force": true}
 		}
+		change["action"] = action
 		if !p.Changed {
 			p.Diff = "~ " + title + "\n"
 		}
 		p.Changed = true
 		p.Diff += "- status: " + status.String() + "\n+ status: " + show + "\n"
 		if write {
-			if err := s.write(ctx, http.MethodPut, path+"/state", map[string]any{"action": action, "timeout": 60}, ""); err != nil && !s.reached(ctx, path, in.State == "running") {
+			if err := s.write(ctx, http.MethodPut, path+"/state", change, ""); err != nil && !s.reached(ctx, path, in.State == "running") {
 				return p, fmt.Errorf("%s %s: %w", action, title, err)
 			}
 		}

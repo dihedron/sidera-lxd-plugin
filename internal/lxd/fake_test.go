@@ -38,6 +38,7 @@ type fake struct {
 	mu       sync.Mutex
 	objects  map[string]any
 	requests []string
+	stops    []string // how each instance was asked to stop
 	// race changes an object behind the client's back before each write.
 	race  bool
 	ops   map[string]api.Operation // finished background operations, by ID
@@ -329,7 +330,11 @@ func (f *fake) state(path string, r *http.Request, ok func(any), fail func(int, 
 		ok(state)
 		return
 	}
-	var body struct{ Action string }
+	var body struct {
+		Action  string
+		Force   bool
+		Timeout int
+	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	if f.refused {
 		fail(http.StatusBadRequest, "refused")
@@ -343,6 +348,7 @@ func (f *fake) state(path string, r *http.Request, ok func(any), fail func(int, 
 		}
 		o["status_code"] = api.Running
 	case "stop":
+		f.stops = append(f.stops, fmt.Sprintf("force=%v timeout=%d", body.Force, body.Timeout))
 		o["status_code"] = api.Stopped
 	default:
 		fail(http.StatusBadRequest, "bad action "+body.Action)

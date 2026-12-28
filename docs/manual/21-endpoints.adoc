@@ -6,7 +6,7 @@ Every operation of `lxd` takes an endpoint first: one LXD, in one project, made 
 ----
 load("@op//lxd", "lxd")
 
-REQUIRES = requires(sidera = "[0.17.0,)", plugins = {"lxd": "[0.7.0,)"})
+REQUIRES = requires(sidera = "[0.17.0,)", plugins = {"lxd": "[0.8.0,)"})
 
 def main(ctx):
     # the local LXD, on its Unix socket
