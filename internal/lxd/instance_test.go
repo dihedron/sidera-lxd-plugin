@@ -23,6 +23,7 @@ func TestInstanceIdempotent(t *testing.T) {
 		`lxd.instance(%s, name = "c1", state = "stopped")`,
 		`lxd.instance(%s, name = "c1", config = {"limits.cpu": "2"}, wait_agent = True)`,
 		`lxd.instance(%s, name = "c1", devices = {"data": {"type": "disk", "source": "/srv", "path": "/srv"}}, profiles = [])`,
+		`lxd.instance(%s, name = "c1", state = "off")`,
 		`lxd.instance(%s, name = "c1", state = "absent")`,
 	} {
 		sdktest.Idempotent(t, Plugin(), sdktest.Shell{}, fmt.Sprintf(call, lx))
@@ -115,6 +116,34 @@ func TestInstanceCheckMode(t *testing.T) {
 	for _, r := range f.requests {
 		if !strings.HasPrefix(r, "GET ") {
 			t.Errorf("check mode sent %s", r)
+		}
+	}
+}
+
+// stopped is a shutdown with a time limit, off and absent cut the power, and an
+// instance that is down is both stopped and off.
+func TestInstanceStopsAndOff(t *testing.T) {
+	for state, c := range map[string]struct{ stop, diff string }{
+		"stopped": {"force=false timeout=60", "~ instance c\n- status: Running\n+ status: Stopped\n"},
+		"off":     {"force=true timeout=0", "~ instance c\n- status: Running\n+ status: Stopped, with the power cut\n"},
+		"absent":  {"force=true timeout=0", ""},
+	} {
+		f := newFake()
+		f.objects["/1.0/instances/c"] = map[string]any{"name": "c", "type": "container", "status_code": 103, "config": map[string]string{"user.owner": "yes"}}
+		s := newSession(t, f, "user.owner")
+		in := instanceIn{Name: "c", State: state, Type: "container"}
+		p, err := s.instance(t.Context(), in, true)
+		if err != nil || !p.Changed || !slices.Equal(f.stops, []string{c.stop}) || c.diff != "" && p.Diff != c.diff {
+			t.Errorf("%s: %+v, %v, %v", state, p, err, f.stops)
+		}
+		for _, again := range []string{state, "off", "stopped"} {
+			if again != state && state == "absent" {
+				break // it is gone
+			}
+			in.State = again
+			if p, err := s.instance(t.Context(), in, true); err != nil || p.Changed || len(f.stops) != 1 {
+				t.Errorf("%s, then %s: %+v, %v", state, again, p, err)
+			}
 		}
 	}
 }

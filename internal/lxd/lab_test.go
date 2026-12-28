@@ -227,7 +227,11 @@ func TestLabInstance(t *testing.T) {
 	if vm != "" {
 		calls = append(calls,
 			`lxd.instance(%[1]s, name = "vm1", type = "virtual-machine", image = "`+vm+`", profiles = ["sptest"], config = {"security.secureboot": "false", "limits.cpu": "1", "limits.memory": "1GiB"}, wait_agent = True)`,
+			"in vm1: echo kept >/root/written", // and not synced: only a shutdown has it on the disk for sure
 			`lxd.instance(%[1]s, name = "vm1", type = "virtual-machine", state = "stopped")`,
+			`lxd.instance(%[1]s, name = "vm1", type = "virtual-machine", wait_agent = True)`,
+			"in vm1: grep -qx kept /root/written",
+			`lxd.instance(%[1]s, name = "vm1", type = "virtual-machine", state = "off")`,
 			`lxd.instance(%[1]s, name = "vm1", type = "virtual-machine", wait_agent = True)`,
 			`lxd.instance(%[1]s, name = "vm1", type = "virtual-machine", state = "absent")`,
 		)
@@ -235,6 +239,10 @@ func TestLabInstance(t *testing.T) {
 		t.Log("no Alpine image for virtual machines here: the container only")
 	}
 	for _, call := range calls {
+		if script, ok := strings.CutPrefix(call, "in vm1: "); ok {
+			lxc(t, "exec", "vm1", "--project", labProject, "--", "sh", "-c", script)
+			continue
+		}
 		start := time.Now()
 		sdktest.Idempotent(t, Plugin(), sdktest.Shell{}, fmt.Sprintf(call, lx))
 		t.Logf("%s: %s", strings.SplitN(call, ",", 3)[1], time.Since(start).Round(time.Second))
@@ -333,7 +341,7 @@ func TestLabFleet(t *testing.T) {
 		}
 	})
 	lxc(t, "storage", "create", pool, "dir")
-	lxc(t, "network", "create", network, "ipv4.address=10.245.0.1/24", "ipv4.nat=true", "ipv6.address=none")
+	lxc(t, "network", "create", network, "ipv4.address=10.245.77.1/24", "ipv4.nat=true", "ipv6.address=none")
 	lxc(t, "launch", "images:alpine/3.23", "fc1", "--project", labProject, "--storage", pool, "--network", network,
 		"-c", "user.sidera-plugin-test=yes", "-c", "user.sidera.user=deploy", "-c", "user.sidera.groups=lab")
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
@@ -374,7 +382,7 @@ chown deploy:deploy /home/deploy/.ssh/authorized_keys
 	}
 	h := f.Hosts[0]
 	t.Logf("%+v", h)
-	if h.Name != "fc1" || h.User != "deploy" || !strings.HasPrefix(h.Address, "10.245.0.") || strings.Join(h.Groups, ",") != "lab,default,container" || h.Vars["lxd_os"] != "Alpine" {
+	if h.Name != "fc1" || h.User != "deploy" || !strings.HasPrefix(h.Address, "10.245.77.") || strings.Join(h.Groups, ",") != "lab,default,container" || h.Vars["lxd_os"] != "Alpine" {
 		t.Errorf("host %+v", h)
 	}
 	var keys []ssh.PublicKey
