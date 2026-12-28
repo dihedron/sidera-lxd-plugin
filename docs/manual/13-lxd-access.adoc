@@ -34,6 +34,8 @@ lx = lxd.connect(
 
 The server certificate is pinned: it is the only one accepted, with no system CA and no trust on first use. A server that answers with another certificate fails the connection. `url` must start with `https://`; there is no plain HTTP.
 
+The connection offers `X25519MLKEM768` first, a post-quantum way to agree on its keys, so that what is recorded today cannot be read with a quantum computer later. An LXD built with Go 1.24 or later takes it. With one that does not, the way is a classical one, and nothing says so.
+
 === The owner key
 
 An endpoint may name an `owner`, a config key that starts with `user.`, such as `user.sidera-lab`. The plugin then sets it to `yes` on every object it creates, and refuses to change or delete an object that lacks it: a course cannot touch what it did not make, such as another person's instance in the same project. Use one for every course that deletes things. The key is only config: anyone with access to LXD can set it, so it guards against mistakes, not against people.
