@@ -136,6 +136,41 @@ func TestLabHTTPS(t *testing.T) {
 	}
 }
 
+// TestLabToken signs in to an LXD 6 with a bearer token, and runs a command in
+// an instance, whose output comes with a request of its own. It takes the LXD from
+// SIDERA_TEST_LXD6_URL, _TOKEN and _CERT, a file; the instance is c1 of the
+// project default. The manual says how to make it.
+func TestLabToken(t *testing.T) {
+	url, token := os.Getenv("SIDERA_TEST_LXD6_URL"), os.Getenv("SIDERA_TEST_LXD6_TOKEN")
+	if url == "" || token == "" {
+		t.Skip("no SIDERA_TEST_LXD6_URL and SIDERA_TEST_LXD6_TOKEN")
+	}
+	server, err := os.ReadFile(os.Getenv("SIDERA_TEST_LXD6_CERT"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := connectIn{URL: url, Token: sdk.Secret(token + "\n"), ServerCert: sdk.Secret(server), Project: "default"}
+	s, err := connect(t.Context(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = disconnect(context.Background(), s) }()
+	ctx := sdk.Ctx{Context: t.Context()}
+	if out, err := execute(ctx, s, execIn{Instance: "c1", Argv: []string{"echo", "hello"}, MaxOutput: 100}, sdk.Plan[execOut]{}); err != nil || out.Stdout != "hello\n" {
+		t.Errorf("exec: %+v, %v", out, err)
+	}
+	f, err := list(t.Context(), fleetIn{URL: url, Token: in.Token, ServerCert: in.ServerCert, Project: "default", HostKeys: true})
+	if err != nil || len(f.Hosts) != 1 || f.Hosts[0].Name != "c1" {
+		t.Errorf("fleet: %+v, %v", f, err)
+	}
+	in.Token = sdk.Secret(token[:len(token)-8] + "AAAAAAAA")
+	if _, err := connect(t.Context(), in); err == nil || strings.Contains(err.Error(), token[:20]) {
+		t.Errorf("another signature: %v", err)
+	} else {
+		t.Logf("another signature: %v", err)
+	}
+}
+
 // TestLabObjects runs every kind of object through the engine twice, created,
 // changed and deleted, against the LXD of this machine. Storage pools and
 // bridges belong to no project: the test makes its own, tagged, without

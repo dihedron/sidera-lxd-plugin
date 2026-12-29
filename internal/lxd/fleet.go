@@ -36,6 +36,7 @@ type fleetIn struct {
 	URL        string     `sidera:"url" doc:"https://HOST:PORT of a remote LXD, instead of the socket"`
 	ClientCert sdk.Secret `sidera:"client_cert" doc:"PEM certificate the remote LXD trusts"`
 	ClientKey  sdk.Secret `sidera:"client_key" doc:"its PEM private key"`
+	Token      sdk.Secret `sidera:"token" doc:"a bearer token of LXD 6 or later, instead of client_cert and client_key"`
 	ServerCert sdk.Secret `sidera:"server_cert" doc:"PEM certificate of the remote LXD: the only one accepted"`
 	Project    string     `sidera:"project,default=default" doc:"the project whose instances are hosts"`
 	Select     string     `sidera:"select" doc:"a config key, such as user.sidera-lab: only the instances where it is yes are hosts; default: every instance"`
@@ -54,7 +55,7 @@ func list(ctx context.Context, in fleetIn) (*sdk.Fleet, error) {
 	if len(status) == 0 {
 		status = []string{api.Running.String()}
 	}
-	s, err := connect(ctx, connectIn{Socket: in.Socket, URL: in.URL, ClientCert: in.ClientCert, ClientKey: in.ClientKey, ServerCert: in.ServerCert, Project: in.Project})
+	s, err := connect(ctx, connectIn{Socket: in.Socket, URL: in.URL, ClientCert: in.ClientCert, ClientKey: in.ClientKey, Token: in.Token, ServerCert: in.ServerCert, Project: in.Project})
 	if api.StatusErrorCheck(err, http.StatusNotFound) {
 		// a project not made yet has no instances: the course that builds it
 		// runs with an empty fleet, and a host it names is still unknown

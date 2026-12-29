@@ -23,7 +23,7 @@ def main(ctx):
     return json.decode(lxd.query(far, path = "/1.0").out.json)["api_version"]
 ----
 
-`lxd.connect` connects, and checks that the project exists: a project that is not there fails at once, naming it. Give `socket` or `url`, not both; `client_cert`, `client_key` and `server_cert` go with `url` only, and all three are needed. They are secrets: `secret("file:…")` reads them from files of the project, `secret("env:…")` from the environment, and none of them appears in an event, a result or the logbook.
+`lxd.connect` connects, and checks that the project exists: a project that is not there fails at once, naming it. Give `socket` or `url`, not both; `url` needs `server_cert`, and either `client_cert` with `client_key` or a `token` (<<A bearer token>>); none of them goes with `socket`. They are secrets: `secret("file:…")` reads them from files of the project, `secret("env:…")` from the environment, and none of them appears in an event, a result or the logbook.
 
 `project` (default `default`) is the project of every operation on the endpoint. `owner` is the config key that marks what the course owns, and starts with `user.` (<<The owner key>>).
 

@@ -27,6 +27,10 @@ PEM certificate the remote LXD trusts, such as secret("file:certs/client.crt")
 | `optional[secret]` +
 its PEM private key
 
+| `token`
+| `optional[secret]` +
+a bearer token of LXD 6 or later, such as secret("env:LXD_TOKEN"), instead of client_cert and client_key
+
 | `server_cert`
 | `optional[secret]` +
 PEM certificate of the remote LXD: the only one accepted
@@ -969,6 +973,10 @@ PEM certificate the remote LXD trusts
 | `client_key`
 | `optional[secret]` +
 its PEM private key
+
+| `token`
+| `optional[secret]` +
+a bearer token of LXD 6 or later, instead of client_cert and client_key
 
 | `server_cert`
 | `optional[secret]` +

@@ -185,15 +185,11 @@ func (s *session) logfile(ctx context.Context, instance, log string, limit int) 
 	if err != nil {
 		return "", false, fmt.Errorf("log %s: %w", log, err)
 	}
-	h, err := c.GetHTTPClient()
-	if err != nil {
-		return "", false, fmt.Errorf("log %s: %w", log, err)
-	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, info.URL+u, nil)
 	if err != nil {
 		return "", false, fmt.Errorf("log %s: %w", log, err)
 	}
-	resp, err := h.Do(req)
+	resp, err := c.DoHTTP(req) // which adds a bearer token
 	if err != nil {
 		return "", false, fmt.Errorf("log %s: %w", log, err)
 	}

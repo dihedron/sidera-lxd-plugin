@@ -176,6 +176,8 @@ def main(ctx):
     return api["api_version"]
 ```
 
+An LXD 6 or later also takes a bearer token, `token = secret("env:LXD_TOKEN")`, in place of `client_cert` and `client_key`.
+
 Projects, networks, storage pools, storage volumes and profiles each have an operation that ensures it, with `state = "present"` (the default) or `"absent"`:
 
 ```python
@@ -256,7 +258,7 @@ sources:
     become: sudo
 ```
 
-`sidera fleet show` then lists them. The settings take `socket`, `url`, `client_cert`, `client_key` and `server_cert` as `lxd.connect` does, `status` (default `[Running]`), and `host_keys` (default `true`). Each instance becomes a host:
+`sidera fleet show` then lists them. The settings take `socket`, `url`, `client_cert`, `client_key`, `token` and `server_cert` as `lxd.connect` does, `status` (default `[Running]`), and `host_keys` (default `true`). Each instance becomes a host:
 
 - **Address:** its first global IPv4 address, or `user.sidera.address`. A listed instance with neither, such as one still starting, is a host that sidera lists but never dials (sidera 0.7.0): each operation on it fails as unreachable, naming it, and the other hosts run.
 - **Login:** `user.sidera.port`, `user.sidera.user` and `user.sidera.become` override the settings.
