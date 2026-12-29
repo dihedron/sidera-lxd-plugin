@@ -8,7 +8,17 @@ The design is in sidera's repository: [sidera-lxd-plugin.md](https://github.com/
 
 ## Status
 
-Version 0.8.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.17.0 or later.
+Version 0.9.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.17.0 or later.
+
+New in 0.9.0:
+
+- **Sign in to a remote LXD 6 with a bearer token**: `lxd.connect`, and a fleet from LXD, take `token` instead of `client_cert` and `client_key`. LXD 6 issues one for an identity of its own, which can have fewer rights than an administrator, and an end. LXD 5.21 knows no such tokens, and the error says so. `server_cert` stays required.
+- **A test that the connection to LXD has a post-quantum key exchange** where LXD offers one.
+
+Before upgrading:
+
+- Install this plugin: `sidera plugin install lxd@0.9.0 FILE`. It needs sidera 0.17.0 or later, as 0.8.0 did.
+- Nothing to change in courses, unless the range that `REQUIRES` gives for the plugin excludes 0.9.0. A course that uses `token` asks for `"[0.9.0,)"`.
 
 New in 0.8.0:
 
