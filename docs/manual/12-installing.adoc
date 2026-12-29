@@ -2,7 +2,7 @@
 
 === Checking a release
 
-Download the archive for your platform with `checksums.txt` and `checksums.txt.asc`. The plugin's releases are signed with a key of its own, not with sidera's:
+Download the package or the archive for your platform with `checksums.txt` and `checksums.txt.asc`. The plugin's releases are signed with a key of its own, not with sidera's:
 
 [source,bash]
 ----
@@ -17,7 +17,27 @@ sha256sum --check --ignore-missing checksums.txt
 
 === Installing in a project
 
-A plugin is installed into a project, which pins it in its `sidera.lock`:
+A plugin is installed into a project, which pins it in its `sidera.lock`.
+
+*From a package*, on Linux, with sidera 0.23.0 or later installed from its own package. Install the plugin's once on the machine:
+
+[source,bash]
+----
+sudo apt install ./sidera-lxd-plugin_VERSION_linux_amd64.deb                  # Debian, Ubuntu
+sudo dnf install ./sidera-lxd-plugin_VERSION_linux_amd64.rpm                  # RHEL and its kin
+sudo apk add --allow-untrusted ./sidera-lxd-plugin_VERSION_linux_amd64.apk    # Alpine
+----
+
+and then in each project that uses it:
+
+[source,bash]
+----
+sidera plugin install lxd
+----
+
+The package alone changes no project. It puts the plugin in `/usr/lib/sidera/plugins`, from where `plugin install` copies it. The `.apk` is not signed for `apk`: `--allow-untrusted` is safe once `checksums.txt` has checked it.
+
+*From an archive*, on every platform:
 
 [source,bash]
 ----
@@ -42,7 +62,7 @@ The binary answers `sidera-lxd version` (with `-v` for the build and licence, `-
 
 === Upgrading
 
-Install the new version the same way: `sidera plugin install` replaces the pin in `sidera.lock`, and the course uses the new version at its next run. Read the "Before upgrading" notes of the README first: a release may need a newer sidera, or a change to a course. Releases before 1.0.0 may change operations and their arguments.
+Install the new version the same way, `sidera plugin install lxd` in each project included: a new package alone does not change what a project runs. `sidera plugin install` replaces the pin in `sidera.lock`, and the course uses the new version at its next run. Read the "Before upgrading" notes of the README first: a release may need a newer sidera, or a change to a course. Releases before 1.0.0 may change operations and their arguments.
 
 === Building from source
 

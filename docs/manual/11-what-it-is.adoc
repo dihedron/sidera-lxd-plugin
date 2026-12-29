@@ -17,6 +17,7 @@ The operations run on the controller, so the plugin runs where sidera does: Linu
 Each release, on https://github.com/dihedron/sidera-lxd-plugin/releases[GitHub], holds:
 
 * an archive for each platform, `sidera-lxd-plugin_VERSION_OS_ARCH.tar.gz` (`.zip` for Windows), with the binary `sidera-lxd`, the licence and the README;
+* a package for Linux, `sidera-lxd-plugin_VERSION_linux_ARCH.deb`, `.rpm` and `.apk`, for amd64 and arm64, with the same binary;
 * the source archive, `sidera-lxd-plugin_VERSION_source.tar.gz`;
 * a software bill of materials for each archive;
 * this manual, `sidera-lxd-plugin-manual-VERSION.pdf`;

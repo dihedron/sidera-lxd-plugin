@@ -145,13 +145,27 @@ Known limits:
 
 ## Install
 
-Download the archive for your platform from the [releases](https://github.com/dihedron/sidera-lxd-plugin/releases), with `checksums.txt` and `checksums.txt.asc`, then:
+Download the package or the archive for your platform from the [releases](https://github.com/dihedron/sidera-lxd-plugin/releases), with `checksums.txt` and `checksums.txt.asc`, then:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/dihedron/sidera-lxd-plugin/main/packaging/signing-key.asc
 gpg --import signing-key.asc
 gpg --verify checksums.txt.asc checksums.txt      # "Good signature from sidereal-lxd-plugin packaging" (the key's first name)
-sha256sum --check --ignore-missing checksums.txt  # "OK" for your archive
+sha256sum --check --ignore-missing checksums.txt  # "OK" for your file
+```
+
+On Linux, with sidera 0.23.0 or later from its own package:
+
+```bash
+sudo apt install ./sidera-lxd-plugin_VERSION_linux_amd64.deb            # Debian and Ubuntu
+sudo dnf install ./sidera-lxd-plugin_VERSION_linux_amd64.rpm            # RHEL, AlmaLinux, Rocky, Fedora
+sudo apk add --allow-untrusted ./sidera-lxd-plugin_VERSION_linux_amd64.apk   # Alpine
+sidera plugin install lxd                      # in the project: copies it and pins it in sidera.lock
+```
+
+Anywhere else, from the archive:
+
+```bash
 tar xzf sidera-lxd-plugin_0.0.1_Linux_x86_64.tar.gz sidera-lxd
 sidera plugin install lxd@0.0.1 ./sidera-lxd   # in the project: copies it and pins it in sidera.lock
 ```

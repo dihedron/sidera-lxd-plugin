@@ -8,7 +8,7 @@ You need admin rights on the repository, and `gh` logged in (`gh auth login`).
 
 | Secret | Used by | Without it |
 | --- | --- | --- |
-| `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` | Release workflow: signs the checksums | The release fails; nothing is published |
+| `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` | Release workflow: signs the checksums, the `.deb` and the `.rpm` | The release fails; nothing is published |
 | `SONAR_TOKEN` | CI: analysis on SonarQube Cloud | CI skips the analysis |
 
 `GITHUB_TOKEN` needs no action: GitHub makes it for every run.
