@@ -8,7 +8,16 @@ The design is in sidera's repository: [sidera-lxd-plugin.md](https://github.com/
 
 ## Status
 
-Version 0.9.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.17.0 or later.
+Version 0.10.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.17.0 or later, and its packages for Linux 0.23.0.
+
+New in 0.10.0:
+
+- **Packages for Linux**: `.deb`, `.rpm` and `.apk`, for amd64 and arm64. They put the plugin where `sidera plugin install lxd` finds it, without a version or a file. A package alone, or its upgrade, changes no project: each one pins the plugin in its `sidera.lock`, as before.
+
+Before upgrading:
+
+- The operations have not changed. The archive installs as before: `sidera plugin install lxd@0.10.0 FILE`.
+- The packages need sidera 0.23.0 or later, installed from its own package.
 
 New in 0.9.0:
 
