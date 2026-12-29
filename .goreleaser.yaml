@@ -56,8 +56,62 @@ builds:
       - -X '{{.Env._GO_MK_VARS_METADATA_PACKAGE}}.GoReleaserVersion={{.Env._GORELEASER_VERSION}}'
     mod_timestamp: "{{ .CommitTimestamp }}"
 
-# no rpm, deb or apk: "sidera plugin install lxd@VERSION FILE" installs and
-# pins the binary
+# A package puts the binary where "sidera plugin install lxd" looks for it; the
+# project still pins it. No scripts: installing it runs nothing.
+nfpms:
+  - id: sidera-lxd
+    package_name: sidera-lxd-plugin
+    homepage: "https://github.com/dihedron/sidera-lxd-plugin"
+    maintainer: "Andrea Funtò <dihedron.dev@gmail.com>"
+    description: |
+      The LXD plugin of sidera: instances, networks, storage and more,
+      through the API of LXD. Run "sidera plugin install lxd" in a project
+      to use it there.
+    vendor: "Andrea Funtò"
+    license: "AGPL-3.0-only"
+    formats:
+      - rpm
+      - deb
+      - apk
+    ids:
+      - sidera-lxd
+    # the archive's binary, and a link with the name that sidera looks for
+    bindir: "/usr/lib/sidera/plugins/lxd/{{ .Version }}/linux_{{ .Arch }}"
+    contents:
+      - src: sidera-lxd
+        dst: "/usr/lib/sidera/plugins/lxd/{{ .Version }}/linux_{{ .Arch }}/sidera-plugin-lxd"
+        type: symlink
+      - src: ./LICENSE
+        dst: /usr/share/doc/sidera-lxd-plugin/LICENSE
+        file_info:
+          mode: 0644
+      - src: ./README.md
+        dst: /usr/share/doc/sidera-lxd-plugin/README.md
+        file_info:
+          mode: 0644
+    # the first sidera that installs a plugin from its package; the packages of
+    # sidera have epoch 1, which apk does not know
+    overrides:
+      deb:
+        dependencies:
+          - "sidera (>= 1:0.23.0)"
+      rpm:
+        dependencies:
+          - "sidera >= 1:0.23.0"
+      apk:
+        dependencies:
+          - "sidera>=0.23.0"
+    section: default
+    priority: "optional"
+    release: "1"
+    rpm:
+      signature:
+        key_file: '{{ if index .Env "GPG_KEY_FILE" }}{{ .Env.GPG_KEY_FILE }}{{ end }}'
+    deb:
+      signature:
+        key_file: '{{ if index .Env "GPG_KEY_FILE" }}{{ .Env.GPG_KEY_FILE }}{{ end }}'
+        type: origin
+
 archives:
   - id: sidera-lxd
     formats:

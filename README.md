@@ -8,7 +8,16 @@ The design is in sidera's repository: [sidera-lxd-plugin.md](https://github.com/
 
 ## Status
 
-Version 0.9.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.17.0 or later.
+Version 0.10.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.17.0 or later, and its packages for Linux 0.23.0.
+
+New in 0.10.0:
+
+- **Packages for Linux**: `.deb`, `.rpm` and `.apk`, for amd64 and arm64. They put the plugin where `sidera plugin install lxd` finds it, without a version or a file. A package alone, or its upgrade, changes no project: each one pins the plugin in its `sidera.lock`, as before.
+
+Before upgrading:
+
+- The operations have not changed. The archive installs as before: `sidera plugin install lxd@0.10.0 FILE`.
+- The packages need sidera 0.23.0 or later, installed from its own package.
 
 New in 0.9.0:
 
@@ -145,13 +154,27 @@ Known limits:
 
 ## Install
 
-Download the archive for your platform from the [releases](https://github.com/dihedron/sidera-lxd-plugin/releases), with `checksums.txt` and `checksums.txt.asc`, then:
+Download the package or the archive for your platform from the [releases](https://github.com/dihedron/sidera-lxd-plugin/releases), with `checksums.txt` and `checksums.txt.asc`, then:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/dihedron/sidera-lxd-plugin/main/packaging/signing-key.asc
 gpg --import signing-key.asc
 gpg --verify checksums.txt.asc checksums.txt      # "Good signature from sidereal-lxd-plugin packaging" (the key's first name)
-sha256sum --check --ignore-missing checksums.txt  # "OK" for your archive
+sha256sum --check --ignore-missing checksums.txt  # "OK" for your file
+```
+
+On Linux, with sidera 0.23.0 or later from its own package:
+
+```bash
+sudo apt install ./sidera-lxd-plugin_VERSION_linux_amd64.deb            # Debian and Ubuntu
+sudo dnf install ./sidera-lxd-plugin_VERSION_linux_amd64.rpm            # RHEL, AlmaLinux, Rocky, Fedora
+sudo apk add --allow-untrusted ./sidera-lxd-plugin_VERSION_linux_amd64.apk   # Alpine
+sidera plugin install lxd                      # in the project: copies it and pins it in sidera.lock
+```
+
+Anywhere else, from the archive:
+
+```bash
 tar xzf sidera-lxd-plugin_0.0.1_Linux_x86_64.tar.gz sidera-lxd
 sidera plugin install lxd@0.0.1 ./sidera-lxd   # in the project: copies it and pins it in sidera.lock
 ```
