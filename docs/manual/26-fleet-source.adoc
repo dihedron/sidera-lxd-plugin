@@ -19,7 +19,7 @@ sources:
 
 Under `sources.lxd`; <<Settings of the fleet source>> gives their types.
 
-* `socket`, `url`, `client_cert`, `client_key` and `server_cert`: how to reach LXD, as the arguments of `lxd.connect` (<<Endpoints>>). The three certificates are secrets, given as `secret("file:…")` references in `sidera.yaml`.
+* `socket`, `url`, `client_cert`, `client_key`, `token` and `server_cert`: how to reach LXD, as the arguments of `lxd.connect` (<<Endpoints>>). The certificates, the key and the token are secrets, given as `secret("file:…")` references in `sidera.yaml`.
 * `project`: the project whose instances are hosts (default `default`). A project that does not exist yet gives an empty fleet, so that the course that makes it can run; a host the course names is then unknown, as in any empty fleet.
 * `select`: a config key that starts with `user.`, such as `user.sidera-lab`; only the instances where it is `yes` are hosts. Default: every instance of the project.
 * `status`: the statuses of the instances that are hosts, such as `Running` and `Stopped` (default `[Running]`).

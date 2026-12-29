@@ -20,6 +20,7 @@ type connectIn struct {
 	URL        string     `sidera:"url" doc:"https://HOST:PORT of a remote LXD, instead of the socket"`
 	ClientCert sdk.Secret `sidera:"client_cert" doc:"PEM certificate the remote LXD trusts, such as secret(\"file:certs/client.crt\")"`
 	ClientKey  sdk.Secret `sidera:"client_key" doc:"its PEM private key"`
+	Token      sdk.Secret `sidera:"token" doc:"a bearer token of LXD 6 or later, such as secret(\"env:LXD_TOKEN\"), instead of client_cert and client_key"`
 	ServerCert sdk.Secret `sidera:"server_cert" doc:"PEM certificate of the remote LXD: the only one accepted"`
 	Project    string     `sidera:"project,default=default" doc:"the project of every operation"`
 	Owner      string     `sidera:"owner" doc:"a config key, such as user.managed-by-sidera: set on what the plugin creates; what lacks it is never changed or deleted"`
@@ -51,8 +52,8 @@ func connect(ctx context.Context, in connectIn) (*session, error) {
 			return nil, err
 		}
 	} else {
-		if len(in.ClientCert)+len(in.ClientKey)+len(in.ServerCert) > 0 {
-			return nil, sdk.Errorf("invalid_argument", "client_cert, client_key and server_cert are for url")
+		if len(in.ClientCert)+len(in.ClientKey)+len(in.Token)+len(in.ServerCert) > 0 {
+			return nil, sdk.Errorf("invalid_argument", "client_cert, client_key, token and server_cert are for url")
 		}
 		if where, err = socket(in.Socket); err != nil {
 			return nil, err
@@ -68,24 +69,48 @@ func connect(ctx context.Context, in connectIn) (*session, error) {
 	return &session{c: c.UseProject(in.Project), project: in.Project, owner: in.Owner, where: where}, nil
 }
 
-// remote connects over HTTPS, trusting the server certificate the course gave
+// remote connects over HTTPS, with a client certificate or a token, trusting the server certificate the course gave
 // and nothing else: no system CA, no trust on first use.
 func remote(ctx context.Context, in connectIn) (lxdclient.InstanceServer, error) {
 	if !strings.HasPrefix(in.URL, "https://") {
 		return nil, sdk.Errorf("invalid_argument", "url %q: want https://HOST:PORT", in.URL)
 	}
-	if len(in.ClientCert) == 0 || len(in.ClientKey) == 0 || len(in.ServerCert) == 0 {
-		return nil, sdk.Errorf("invalid_argument", "url needs client_cert, client_key and server_cert")
+	// a file ends with a new line, which a header refuses
+	token := strings.TrimSpace(string(in.Token))
+	switch {
+	case len(in.ServerCert) == 0:
+		return nil, sdk.Errorf("invalid_argument", "url needs server_cert")
+	case token != "" && len(in.ClientCert)+len(in.ClientKey) > 0:
+		return nil, sdk.Errorf("invalid_argument", "token, and client_cert with client_key: give one of them")
+	case token == "" && (len(in.ClientCert) == 0 || len(in.ClientKey) == 0):
+		return nil, sdk.Errorf("invalid_argument", "url needs client_cert and client_key, or token")
+	case strings.ContainsFunc(token, func(r rune) bool { return r <= ' ' || r > '~' }):
+		return nil, sdk.Errorf("invalid_argument", "token: it is not a token of LXD")
 	}
 	c, err := lxdclient.ConnectLXDWithContext(ctx, in.URL, &lxdclient.ConnectionArgs{
 		TLSServerCert: string(in.ServerCert),
 		TLSClientCert: string(in.ClientCert),
 		TLSClientKey:  string(in.ClientKey),
+		BearerToken:   token,
 		UserAgent:     "sidera-lxd",
 	})
 	if err != nil {
 		// the client's errors name the URL and the TLS failure, never the key
 		return nil, fmt.Errorf("lxd at %s: %w", in.URL, err)
+	}
+	if token == "" {
+		return c, nil
+	}
+	// an LXD that does not take the token answers as to a stranger, and what
+	// follows would only say that there is no such project
+	s, _, err := c.GetServer()
+	if err != nil {
+		c.Disconnect()
+		return nil, fmt.Errorf("lxd at %s: %w", in.URL, err)
+	}
+	if s.Auth != "trusted" {
+		c.Disconnect()
+		return nil, sdk.Errorf("lxd", "lxd at %s does not accept the token: it has ended, another one took its place, or this LXD is older than 6", in.URL)
 	}
 	return c, nil
 }

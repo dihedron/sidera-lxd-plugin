@@ -36,6 +36,34 @@ The server certificate is pinned: it is the only one accepted, with no system CA
 
 The connection offers `X25519MLKEM768` first, a post-quantum way to agree on its keys, so that what is recorded today cannot be read with a quantum computer later. An LXD built with Go 1.24 or later takes it. With one that does not, the way is a classical one, and nothing says so.
 
+=== A bearer token
+
+LXD 6 and later also knows identities with a bearer token. LXD gives such an identity nothing but what its groups may do, so make a group with the least that the course needs, here everything in one project:
+
+[source,bash]
+----
+lxc auth group create sidera
+lxc auth group permission add sidera project lab operator
+lxc auth identity create bearer/sidera --group sidera
+lxc auth identity token issue bearer/sidera --expiry 30d
+----
+
+The last command shows the token once. Always give `--expiry`: without it, the token lasts for ten years. The course takes it in place of the client certificate and its key; the server's certificate is needed as before:
+
+[source,python]
+----
+lx = lxd.connect(
+    url = "https://lxd.example.org:8443",
+    token = secret("env:LXD_TOKEN"),
+    server_cert = secret("file:certs/server.crt"),
+    project = "lab",
+)
+----
+
+Whoever has the token has these rights, from anywhere that reaches LXD: treat it as a password. A new token for the same identity ends the one before at once. The plugin reads it when it connects and does not renew it, so it must outlast the run. An LXD that does not accept it fails the connection, and the message says so.
+
+The plugin does not sign in with OpenID Connect, which LXD offers too: that takes a person at a browser.
+
 === The owner key
 
 An endpoint may name an `owner`, a config key that starts with `user.`, such as `user.sidera-lab`. The plugin then sets it to `yes` on every object it creates, and refuses to change or delete an object that lacks it: a course cannot touch what it did not make, such as another person's instance in the same project. Use one for every course that deletes things. The key is only config: anyone with access to LXD can set it, so it guards against mistakes, not against people.

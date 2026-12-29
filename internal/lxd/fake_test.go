@@ -59,6 +59,8 @@ type fake struct {
 	// flaky fails the next reads of files with an error of LXD's, as its
 	// forkfile does under load.
 	flaky int
+	// token, if there is one, is what LXD wants instead of a certificate.
+	token string
 }
 
 type fakeFile struct {
@@ -113,8 +115,16 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(code, "", api.ResponseRaw{Type: api.ErrorResponse, Code: code, Error: msg})
 	}
 	path := r.URL.Path
+	auth := "trusted"
+	if f.token != "" && r.Header.Get("Authorization") != "Bearer "+f.token {
+		auth = "untrusted"
+	}
 	if path == "/1.0" {
-		ok(api.Server{ServerUntrusted: api.ServerUntrusted{APIVersion: "1.0", Auth: "trusted", APIExtensions: []string{"projects"}}})
+		ok(api.Server{ServerUntrusted: api.ServerUntrusted{APIVersion: "1.0", Auth: auth, APIExtensions: []string{"projects"}}})
+		return
+	}
+	if auth != "trusted" {
+		fail(http.StatusForbidden, "not authorized")
 		return
 	}
 	if f.broken {
@@ -383,7 +393,11 @@ func (f *fake) https(t *testing.T) (string, string) {
 	s := httptest.NewUnstartedServer(f)
 	s.Config.ErrorLog = log.New(io.Discard, "", 0) // the refused handshakes are expected
 	// nothing but the post-quantum key exchange: the plugin must have it
-	s.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS13, CurvePreferences: []tls.CurveID{tls.X25519MLKEM768}}
+	auth := tls.RequireAnyClientCert
+	if f.token != "" {
+		auth = tls.RequestClientCert
+	}
+	s.TLS = &tls.Config{ClientAuth: auth, MinVersion: tls.VersionTLS13, CurvePreferences: []tls.CurveID{tls.X25519MLKEM768}}
 	s.StartTLS()
 	t.Cleanup(s.Close)
 	return s.URL, string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: s.Certificate().Raw}))

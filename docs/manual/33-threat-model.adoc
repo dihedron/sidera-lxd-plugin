@@ -2,7 +2,7 @@
 
 === Assets and boundaries
 
-The plugin holds access to LXD: the socket, or a client certificate and its key. Either is as much as root on the LXD host, and over every instance on it. It runs as a child process of sidera, which checks its binary against the hash pinned in `sidera.lock`, starts it with an empty environment, and gives it the secrets of the endpoints that a course declares, nothing else. The plugin never holds SSH credentials: logins to the hosts it lists are sidera's.
+The plugin holds access to LXD: the socket, a client certificate and its key, or a bearer token. The socket and an unrestricted certificate are as much as root on the LXD host, and over every instance on it; a restricted certificate and a token have the rights that LXD gives them. It runs as a child process of sidera, which checks its binary against the hash pinned in `sidera.lock`, starts it with an empty environment, and gives it the secrets of the endpoints that a course declares, nothing else. The plugin never holds SSH credentials: logins to the hosts it lists are sidera's.
 
 The boundaries: the operator and the course trust the plugin; the plugin trusts LXD's API only as far as the pinned server certificate or the socket vouches for it; what is inside an instance (files, command output, config keys set by others) is untrusted input.
 

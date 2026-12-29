@@ -56,15 +56,59 @@ func TestConnectHTTPS(t *testing.T) {
 	}
 }
 
+// A token is enough, without a certificate. One that LXD does not take is
+// refused by name, and shown nowhere.
+func TestConnectToken(t *testing.T) {
+	f := newFake()
+	f.token = "header.claims.signature"
+	f.objects["/1.0/instances/c"] = map[string]any{"status_code": 103}
+	url, server := f.https(t)
+	in := connectIn{URL: url, Token: sdk.Secret(f.token + "\n"), ServerCert: sdk.Secret(server), Project: "lab"}
+	s, err := connect(t.Context(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := info(sdk.Ctx{Context: t.Context()}, s, infoIn{Kind: "project", Name: "lab"}); err != nil || !out.Exists {
+		t.Errorf("%+v, %v", out, err)
+	}
+	// the output of a command comes with a request of its own
+	if out, err := execute(sdk.Ctx{Context: t.Context()}, s, execIn{Instance: "c", Argv: []string{"echo", "hi"}, MaxOutput: 100}, sdk.Plan[execOut]{}); err != nil || out.Stdout != "echo hi" {
+		t.Errorf("%+v, %v", out, err)
+	}
+	_ = disconnect(context.Background(), s)
+	if _, err := list(t.Context(), fleetIn{URL: url, Token: in.Token, ServerCert: in.ServerCert, Project: "lab"}); err != nil {
+		t.Errorf("as the source of a fleet: %v", err)
+	}
+	other, _ := keyPair(t)
+	for name, c := range map[string]struct {
+		in         connectIn
+		kind, text string
+	}{
+		"another token":              {connectIn{Token: sdk.Secret("header.claims.other"), ServerCert: in.ServerCert}, "lxd", "does not accept the token"},
+		"another server certificate": {connectIn{Token: in.Token, ServerCert: sdk.Secret(other)}, "", "certificate"},
+		"no text for a header":       {connectIn{Token: sdk.Secret("header.cla\nims.other"), ServerCert: in.ServerCert}, "invalid_argument", "not a token"},
+	} {
+		c.in.URL, c.in.Project = url, "lab"
+		_, err := connect(t.Context(), c.in)
+		if err == nil || kindOf(err) != c.kind || !strings.Contains(err.Error(), c.text) || strings.Contains(err.Error(), "header.") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 func TestConnectRefuses(t *testing.T) {
 	cert, key := keyPair(t)
 	for name, in := range map[string]connectIn{
-		"plain http":     {URL: "http://lxd:8443", ClientCert: sdk.Secret(cert), ClientKey: sdk.Secret(key), ServerCert: sdk.Secret(cert)},
-		"no server cert": {URL: "https://lxd:8443", ClientCert: sdk.Secret(cert), ClientKey: sdk.Secret(key)},
-		"no client key":  {URL: "https://lxd:8443", ClientCert: sdk.Secret(cert), ServerCert: sdk.Secret(cert)},
-		"socket and url": {URL: "https://lxd:8443", Socket: "/x"},
-		"certs, socket":  {Socket: "/x", ServerCert: sdk.Secret(cert)},
-		"owner":          {Socket: "/x", Owner: "managed"},
+		"plain http":       {URL: "http://lxd:8443", ClientCert: sdk.Secret(cert), ClientKey: sdk.Secret(key), ServerCert: sdk.Secret(cert)},
+		"no server cert":   {URL: "https://lxd:8443", ClientCert: sdk.Secret(cert), ClientKey: sdk.Secret(key)},
+		"no client key":    {URL: "https://lxd:8443", ClientCert: sdk.Secret(cert), ServerCert: sdk.Secret(cert)},
+		"token, no server": {URL: "https://lxd:8443", Token: sdk.Secret("a.b.c")},
+		"token and cert":   {URL: "https://lxd:8443", Token: sdk.Secret("a.b.c"), ClientCert: sdk.Secret(cert), ServerCert: sdk.Secret(cert)},
+		"token, socket":    {Socket: "/x", Token: sdk.Secret("a.b.c")},
+		"only blank":       {URL: "https://lxd:8443", Token: sdk.Secret("\n"), ServerCert: sdk.Secret(cert)},
+		"socket and url":   {URL: "https://lxd:8443", Socket: "/x"},
+		"certs, socket":    {Socket: "/x", ServerCert: sdk.Secret(cert)},
+		"owner":            {Socket: "/x", Owner: "managed"},
 	} {
 		if _, err := connect(t.Context(), in); kindOf(err) != "invalid_argument" {
 			t.Errorf("%s: %v", name, err)

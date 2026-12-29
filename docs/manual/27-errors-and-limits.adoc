@@ -9,7 +9,7 @@ A failed operation has a kind, which sidera shows with its message and keeps in 
 | Kind | Meaning, and what to do
 
 | `invalid_argument`
-| The call or the setting is wrong: `socket` with `url`, certificates without `url`, an `owner` or a `select` that does not start with `user.`, a `path` outside the API, a `body` that is not a JSON object, both `data` and `secret_data`, a mode that is not octal, an object to make without what its creation needs (a storage pool without `driver`), or a `user.sidera.*` key whose value does not parse. Fix the course or the instance; a simulation shows it before apply.
+| The call or the setting is wrong: `socket` with `url`, certificates or a token without `url`, a token together with a client certificate, an `owner` or a `select` that does not start with `user.`, a `path` outside the API, a `body` that is not a JSON object, both `data` and `secret_data`, a mode that is not octal, an object to make without what its creation needs (a storage pool without `driver`), or a `user.sidera.*` key whose value does not parse. Fix the course or the instance; a simulation shows it before apply.
 
 | `endpoint_unreachable`
 | No socket was given and none of the default ones exists. Give `socket`, or `url` for a remote LXD.
@@ -27,7 +27,7 @@ A failed operation has a kind, which sidera shows with its message and keeps in 
 | A wait ended with the operation's deadline, such as `wait_agent` on a virtual machine whose agent never came up. Give the call a longer `_timeout`, or look at the instance.
 
 | `lxd`
-| LXD refused the call or failed it: its message follows, such as an image that is not there, a full pool or a certificate it does not trust.
+| LXD refused the call or failed it: its message follows, such as an image that is not there, a full pool or a certificate or a token it does not accept.
 |===
 
 === Known limits

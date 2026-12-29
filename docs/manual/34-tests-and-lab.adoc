@@ -10,6 +10,8 @@
 
 `make lab` runs the operations against the LXD of the machine, in a project of their own, `sidera-plugin-test`, which the test makes and removes: a storage pool of that name, a bridge `sptest0` without addresses, an Alpine container (downloaded) and an Alpine virtual machine (when the machine has the image), and, for the fleet source, an Alpine container with `sshd` on a NAT bridge `sptest-net`. Every operation runs twice, the second changing nothing, and `owner` refuses an object without its key. When LXD listens on HTTPS (`lxc config set core.https_address 127.0.0.1:8443`), the same runs over HTTPS too, with a client certificate trusted for that project only, removed at the end. The lab never touches another project.
 
+A bearer token needs an LXD 6, which the machine may not have. `TestLabToken` takes one from `SIDERA_TEST_LXD6_URL`, `SIDERA_TEST_LXD6_TOKEN` and `SIDERA_TEST_LXD6_CERT` (the file with the server's certificate), with a running instance `c1` in the project `default`, and is skipped without them. An LXD 6 in a virtual machine of its own is enough (`snap install lxd --channel=6/stable`).
+
 sidera's own soak run, in its repository, runs for hours on a lab of about 55 instances whose fleet comes from the plugin, and makes, changes and deletes instances through `lxd.instance` while it runs.
 
 === Releasing
