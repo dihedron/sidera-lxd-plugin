@@ -13,6 +13,8 @@ before:
   hooks:
     - go mod download
     - go mod tidy
+    # the icon and the details of the Windows binaries
+    - sh packaging/winres.sh {{ .Version }}
 
 builds:
   - id: sidera-lxd
