@@ -30,6 +30,10 @@ A failed operation has a kind, which sidera shows with its message and keeps in 
 | LXD refused the call or failed it: its message follows, such as an image that is not there, a full pool or a certificate or a token it does not accept.
 |===
 
+=== What the page of a run shows
+
+With sidera 0.26.0 or later, the page of a run in `sidera serve`, the logbook and the API have every request that an operation makes to LXD, as a `curl` command, and its answer. Of a file that is written or read there are the path, the size, the mode and the owner, but not the content; of `exec`, the command and its environment, with the values of `secret_env` masked. For an LXD behind its socket, the command needs `--unix-socket` and the path of the socket to be run by hand.
+
 === Known limits
 
 * On an instance that exists, `image` is compared only when it is a fingerprint, not an alias.

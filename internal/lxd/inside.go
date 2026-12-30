@@ -274,10 +274,12 @@ func (s *session) filePut(ctx context.Context, in filePutIn, write bool) (sdk.Pl
 	if err := s.owned(ctx, in.Instance); err != nil {
 		return sdk.Plan[fileOut]{}, err
 	}
+	start := time.Now()
 	err = s.client(ctx).CreateInstanceFile(in.Instance, in.Path, lxdclient.InstanceFileArgs{
 		Content: bytes.NewReader(content), UID: int64(in.UID), GID: int64(in.GID), Mode: int(mode), Type: "file",
 		UIDModifyExisting: true, GIDModifyExisting: true, ModeModifyExisting: true,
 	})
+	fileAsked(ctx, "POST", in.Instance, in.Path, fmt.Sprintf("%d bytes, mode %s, owner %d:%d", len(content), out.Mode, in.UID, in.GID), "", start, err)
 	if err != nil {
 		return p, sdk.Errorf("lxd", "lxd at %s: write %s: %v", s.where, title, err)
 	}
@@ -313,6 +315,20 @@ type file struct {
 	truncated bool // longer than asked
 }
 
+// fileAsked reports a request to LXD's file API. The client sends these without
+// the context of the operation, so that the recorder does not see them. Of the
+// content there is only the size: it may be a secret.
+func fileAsked(ctx context.Context, method, instance, name, request, response string, start time.Time, err error) {
+	result := "done"
+	if err != nil {
+		result = "failed"
+	}
+	sdk.Ctx{Context: ctx}.Report(sdk.Text{
+		Title:   method + " /1.0/instances/" + instance + "/files?path=" + name,
+		Request: request, Response: response, Result: result, Took: time.Since(start), Err: err,
+	})
+}
+
 // getFile is GetInstanceFile, tried again when LXD fails for a reason other
 // than a missing file: under load its forkfile now and then drops the
 // connection (connection reset by peer), and a fleet of many instances
@@ -320,7 +336,12 @@ type file struct {
 func (s *session) getFile(ctx context.Context, instance, name string) (io.ReadCloser, *lxdclient.InstanceFileResponse, error) {
 	const tries = 3
 	for i := 1; ; i++ {
+		start, answer := time.Now(), ""
 		r, resp, err := s.client(ctx).GetInstanceFile(instance, name)
+		if err == nil {
+			answer = fmt.Sprintf("a %s, mode %04o, owner %d:%d", resp.Type, resp.Mode, resp.UID, resp.GID)
+		}
+		fileAsked(ctx, "GET", instance, name, "", answer, start, err)
 		if err == nil || i == tries || api.StatusErrorCheck(err, http.StatusNotFound) {
 			return r, resp, err
 		}

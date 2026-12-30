@@ -10,6 +10,11 @@ The design is in sidera's repository: [sidera-lxd-plugin.md](https://github.com/
 
 Version 0.10.0, a preview, for trying the plugin out and commenting on it. Until 1.0.0, its operations and their arguments may change between releases. It needs sidera 0.17.0 or later, and its packages for Linux 0.23.0.
 
+New in 0.11.0 (not released yet):
+
+- **What was asked of LXD**: with sidera 0.26.0 or later, the page of a run shows every request of an operation as a `curl` command, with its answer, and the secrets masked. An older sidera works as before, without them.
+- **An icon and the details of the version** in the Windows binary.
+
 New in 0.10.0:
 
 - **Packages for Linux**: `.deb`, `.rpm` and `.apk`, for amd64 and arm64. They put the plugin where `sidera plugin install lxd` finds it, without a version or a file. A package alone, or its upgrade, changes no project: each one pins the plugin in its `sidera.lock`, as before.
