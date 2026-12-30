@@ -28,6 +28,10 @@ The boundaries: the operator and the course trust the plugin; the plugin trusts 
 | `client_key`, `secret_env` and `secret_data` are secrets: sidera redacts them in events, results and the logbook; the key stays in the plugin's memory; errors never carry the argv or the environment of `exec`
 | Output of a command that transforms a secret is not recognised
 
+| A request or an answer that sidera records has a secret
+| Contents of files are not recorded; sidera masks the secrets of the run, the token, and the values under names such as `password`
+| A secret in a config key of an instance, such as `cloud-init.user-data`, that the course did not get as a secret
+
 | A hostile or broken server, or instance, sends huge or malformed answers
 | LXD's client decodes the API; the plugin bounds what it reads itself (`max_output`, `max_bytes`, 16 KiB per host key file) and fuzzes its comparison of objects
 | The client's own limits

@@ -3,6 +3,7 @@ package lxd
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 
@@ -58,7 +59,7 @@ func connect(ctx context.Context, in connectIn) (*session, error) {
 		if where, err = socket(in.Socket); err != nil {
 			return nil, err
 		}
-		if c, err = lxdclient.ConnectLXDUnixWithContext(ctx, where, &lxdclient.ConnectionArgs{UserAgent: "sidera-lxd"}); err != nil {
+		if c, err = lxdclient.ConnectLXDUnixWithContext(ctx, where, &lxdclient.ConnectionArgs{UserAgent: "sidera-lxd", TransportWrapper: record}); err != nil {
 			return nil, fmt.Errorf("lxd at %s: %w", where, err)
 		}
 	}
@@ -93,6 +94,8 @@ func remote(ctx context.Context, in connectIn) (lxdclient.InstanceServer, error)
 		TLSClientKey:  string(in.ClientKey),
 		BearerToken:   token,
 		UserAgent:     "sidera-lxd",
+
+		TransportWrapper: record,
 	})
 	if err != nil {
 		// the client's errors name the URL and the TLS failure, never the key
@@ -113,6 +116,19 @@ func remote(ctx context.Context, in connectIn) (lxdclient.InstanceServer, error)
 		return nil, sdk.Errorf("lxd", "lxd at %s does not accept the token: it has ended, another one took its place, or this LXD is older than 6", in.URL)
 	}
 	return c, nil
+}
+
+// recorder shows the requests of an operation, with their answers, on the page
+// of the run. LXD's client wants to reach the transport below it.
+type recorder struct {
+	sdk.HTTPRecorder
+	below *http.Transport
+}
+
+func (r recorder) Transport() *http.Transport { return r.below }
+
+func record(t *http.Transport) lxdclient.HTTPTransporter {
+	return recorder{sdk.HTTPRecorder{Next: t}, t}
 }
 
 // socket is the path given, or the first of sockets that exists.
